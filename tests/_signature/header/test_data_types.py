@@ -150,6 +150,38 @@ def test_header_type_of_an_attribute_a_base_annotates(build_text: BuildText, own
     assert f"{owner}.engine: Engine[str]" in text.splitlines()
 
 
+@mark.parametrize(
+    ("returns", "expected"),
+    [
+        param("T", "property Child.value: int", id="type-variable"),
+        param("Pair", "property Child.value: tuple[int, int]", id="generic-alias"),
+    ],
+)
+def test_header_type_binds_a_property_returning_a_module_level_name(
+    make_module: MakeModule, build_text: BuildText, returns: str, expected: str
+) -> None:
+    # evaluated eagerly, the getter's return reads as written with a module-level name, which the binding still reaches
+    make_module(
+        "legacy_generic_header",
+        dedent(f"""\
+            from typing import Generic, TypeVar
+
+            T = TypeVar("T")
+            Pair = tuple[T, T]
+
+            class Base(Generic[T]):
+                @property
+                def value(self) -> {returns}:
+                    '''The value.'''
+
+            class Child(Base[int]):
+                pass
+        """),
+    )
+
+    assert build_text(".. autoproperty:: legacy_generic_header.Child.value").splitlines()[0] == expected
+
+
 @mark.skipif(version_info < (3, 14), reason="annotations evaluate lazily from Python 3.14")
 def test_header_type_reads_a_lazy_annotation_as_guarded(  # pragma: >=3.14 cover
     make_module: MakeModule, build_text: BuildText
