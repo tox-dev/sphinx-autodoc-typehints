@@ -6,6 +6,23 @@
 
 .. towncrier release notes start
 
+.. _release-3-17-8:
+
+*********************
+ 3.17.8 (2026-12-04)
+*********************
+
+.. _release-3-17-8-fixed:
+
+Fixed
+-----
+
+- Resolve wrapped property return types in the getter's module so cross-references point to the right types (:pr:`1151`)
+  by :user:`gaborbernat`. (:pr:`1147`)
+- Show the type a subclass binds in the header of a property inherited from a ``Generic[T]`` base whose getter returns a
+  module-level name, such as ``T`` or a ``Pair = tuple[T, T]`` alias, instead of the unbound name (:pr:`1156`) by
+  :user:`vinilpolepalli`.
+
 .. _release-3-17-7:
 
 *********************
