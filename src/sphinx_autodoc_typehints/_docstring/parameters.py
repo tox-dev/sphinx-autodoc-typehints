@@ -205,7 +205,6 @@ class _Fields:
         return True
 
     def _field_span(self, line: str) -> range:
-        """Return the lines of the field starting at `line`, its continuation lines included."""
         start = self.lines.index(line)
         end = start + 1
         while end < len(self.lines) and self.lines[end] and self.lines[end][0].isspace():
@@ -230,7 +229,7 @@ class _Fields:
         return type_annotation
 
     def _stated_type(self, type_annotation: str, param: _Parameter, span: range) -> str:
-        """Return the type the docstring writes and the field keeps, empty where the annotation replaces it."""
+        # an annotation replaces the docstring's type, so no written marker survives
         if param.annotation is not None and param.shown is not None:
             return ""
         return (" ".join(self.lines[span.start : span.stop]) if span else type_annotation).split(":", 2)[2]

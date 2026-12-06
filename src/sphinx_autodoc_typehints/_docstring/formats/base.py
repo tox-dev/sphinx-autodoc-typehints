@@ -36,8 +36,18 @@ class InsertIndexInfo:
     deferred: bool = False
 
 
-# the marker NumPy and Google docstrings end a type with, `int, optional`, which napoleon may emphasize as `*optional*`
-_STATES_OPTIONAL_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?:^|,)\s*\*?optional\*?\s*$", re.IGNORECASE)
+# the marker NumPy and Google docstrings end a type with, `int, optional`
+_STATES_OPTIONAL_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"""
+    (?:^|,)\s*              # the whole type, or its last comma-separated part
+    (?:
+        \*?optional\*?      # plain, or emphasized by napoleon as *optional*
+        |:[\w:]+:`optional` # cross-referenced by numpydoc as :obj:`optional`
+    )
+    \s*$
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
 
 
 def format_default(
@@ -45,7 +55,7 @@ def format_default(
     default: object,  # simplint: ignore[imprecise-annotation]  # a parameter default is any value
     *,
     annotated: bool,
-    stated_type: str = "",
+    stated_type: str,
 ) -> str | None:
     """
     Describe a default the way `typehints_defaults` asks, after a type when `annotated` or on its own.

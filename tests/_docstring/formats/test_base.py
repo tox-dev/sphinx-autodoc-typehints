@@ -30,7 +30,7 @@ pytestmark: Final[MarkDecorator] = mark.sphinx("text", testroot="dummy")
 )
 def test_format_default_by_style(app: SphinxTestApp, defaults: str, annotated: bool, expected: str) -> None:
     app.config.typehints_defaults = defaults
-    assert format_default(app, 1, annotated=annotated) == expected
+    assert format_default(app, 1, annotated=annotated, stated_type="") == expected
 
 
 @mark.parametrize(
@@ -40,6 +40,7 @@ def test_format_default_by_style(app: SphinxTestApp, defaults: str, annotated: b
         param("optional", "*str, optional*", None, id="optional-stated-in-emphasis"),
         param("optional", ":py:class:`int`, *optional*", None, id="optional-stated-emphasized"),
         param("optional", "int, Optional", None, id="optional-stated-capitalized"),
+        param("optional", ":class:`int`, :obj:`optional`", None, id="optional-stated-cross-referenced"),
         param("optional", "optional", None, id="optional-stated-alone"),
         param("optional", "int", ", optional", id="optional-not-stated"),
         param("optional", "Optional[int]", ", optional", id="optional-type-not-a-marker"),
@@ -56,7 +57,7 @@ def test_format_default_after_a_stated_type(
 
 def test_format_default_without_a_default(app: SphinxTestApp) -> None:
     app.config.typehints_defaults = "comma"
-    assert format_default(app, Parameter.empty, annotated=True) is None
+    assert format_default(app, Parameter.empty, annotated=True, stated_type="") is None
 
 
 class _Mode(Enum):
@@ -87,7 +88,10 @@ def test_format_default_describes_it_like_the_signature(
     expected: str,
 ) -> None:
     app.config.typehints_defaults = "comma"
-    assert format_default(app, default, annotated=True) == f", default: :sphinx_autodoc_typehints_value:`{expected}`"
+    assert (
+        format_default(app, default, annotated=True, stated_type="")
+        == f", default: :sphinx_autodoc_typehints_value:`{expected}`"
+    )
 
 
 @mark.parametrize(

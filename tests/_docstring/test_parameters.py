@@ -148,6 +148,13 @@ def _defaulted(amount: int = 1) -> None: ...
         ),
         param(
             lambda count=1: count,
+            [":param count: the count", ":type count: :class:`python:int`, :obj:`optional`"],
+            [":param count: the count", ":type count: :class:`python:int`, :obj:`optional`"],
+            id="optional-already-in-cross-referenced-docstring-type",
+            marks=without_rtype(typehints_defaults="optional"),
+        ),
+        param(
+            lambda count=1: count,
             [":param count: the count", ":type count: dict[str,", "    int], optional"],
             [":param count: the count", ":type count: dict[str,", "    int], optional"],
             id="optional-already-in-multi-line-docstring-type",
