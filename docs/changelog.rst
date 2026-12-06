@@ -6,6 +6,23 @@
 
 .. towncrier release notes start
 
+.. _release-3-17-9:
+
+*********************
+ 3.17.9 (2026-12-06)
+*********************
+
+.. _release-3-17-9-fixed:
+
+Fixed
+-----
+
+- Keep the stars of ``*args`` and ``**kwargs`` in a parameter field the extension adds through
+  :confval:`always_document_param_types` or a ``Doc(...)`` description, as napoleon's combined field already did
+  (:pr:`1157`) by :user:`vinilpolepalli`.
+- With ``typehints_defaults = "optional"``, add no second ``optional`` to a docstring type that already ends in one, as
+  NumPy and Google docstrings write ``int, optional`` (:pr:`1158`) by :user:`vinilpolepalli` and :user:`gaborbernat`.
+
 .. _release-3-17-8:
 
 *********************
