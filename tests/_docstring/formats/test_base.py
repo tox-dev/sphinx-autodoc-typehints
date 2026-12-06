@@ -33,6 +33,27 @@ def test_format_default_by_style(app: SphinxTestApp, defaults: str, annotated: b
     assert format_default(app, 1, annotated=annotated) == expected
 
 
+@mark.parametrize(
+    ("defaults", "stated_type", "expected"),
+    [
+        param("optional", "int, optional", None, id="optional-stated"),
+        param("optional", "*str, optional*", None, id="optional-stated-in-emphasis"),
+        param("optional", ":py:class:`int`, *optional*", None, id="optional-stated-emphasized"),
+        param("optional", "int, Optional", None, id="optional-stated-capitalized"),
+        param("optional", "optional", None, id="optional-stated-alone"),
+        param("optional", "int", ", optional", id="optional-not-stated"),
+        param("optional", "Optional[int]", ", optional", id="optional-type-not-a-marker"),
+        param("optional", "nonoptional", ", optional", id="optional-inside-a-word"),
+        param("comma", "int, optional", ", default: :sphinx_autodoc_typehints_value:`1`", id="comma-keeps-the-value"),
+    ],
+)
+def test_format_default_after_a_stated_type(
+    app: SphinxTestApp, defaults: str, stated_type: str, expected: str | None
+) -> None:
+    app.config.typehints_defaults = defaults
+    assert format_default(app, 1, annotated=True, stated_type=stated_type) == expected
+
+
 def test_format_default_without_a_default(app: SphinxTestApp) -> None:
     app.config.typehints_defaults = "comma"
     assert format_default(app, Parameter.empty, annotated=True) is None
