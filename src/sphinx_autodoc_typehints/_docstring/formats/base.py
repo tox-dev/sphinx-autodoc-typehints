@@ -36,17 +36,38 @@ class InsertIndexInfo:
     deferred: bool = False
 
 
+# the marker NumPy and Google docstrings end a type with, `int, optional`
+_STATES_OPTIONAL_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"""
+    (?:^|,)\s*              # the whole type, or its last comma-separated part
+    (?:
+        \*?optional\*?      # plain, or emphasized by napoleon as *optional*
+        |:[\w:]+:`optional` # cross-referenced by numpydoc as :obj:`optional`
+    )
+    \s*$
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
+
 def format_default(
     app: Sphinx,
     default: object,  # simplint: ignore[imprecise-annotation]  # a parameter default is any value
     *,
     annotated: bool,
+    stated_type: str,
 ) -> str | None:
-    """Describe a default the way `typehints_defaults` asks, after a type when `annotated` or on its own."""
+    """
+    Describe a default the way `typehints_defaults` asks, after a type when `annotated` or on its own.
+
+    `stated_type` is the type the docstring writes, which may already mark the parameter optional.
+    """
     if default is Parameter.empty:
         return None
     style = app.config.typehints_defaults
     if style == "optional":
+        if _STATES_OPTIONAL_PATTERN.search(stated_type):
+            return None
         return ", optional" if annotated else " (optional)"
     formatted = value_markup(object_description(default))
     if style.startswith("braces") if annotated else style == "braces-after":

@@ -165,6 +165,7 @@ class _Fields:
         )
         if self._mark_optional(at, param, has_preexisting=has_preexisting, inline_type=inline_type):
             return
+        span = self._field_span(preexisting_line) if has_preexisting else range(0)
         if param.annotation is None or param.shown is None:
             type_annotation = (
                 f":type {doc_name}: {inline_type}" if inline_type and not has_preexisting else preexisting_line
@@ -176,19 +177,19 @@ class _Fields:
                 f":{type_field} {doc_name}: {as_field_type(param.shown, self.app.config, kind='parameter')}"
             )
         type_annotation = self._append_default(
-            at, type_annotation, param, annotated=param.annotation is not None or has_preexisting or bool(inline_type)
+            at,
+            type_annotation,
+            param,
+            annotated=param.annotation is not None or has_preexisting or bool(inline_type),
+            stated_type=self._stated_type(type_annotation, param, span),
         )
         if has_preexisting:
-            idx = self.lines.index(preexisting_line)
-            end = idx + 1
-            while end < len(self.lines) and self.lines[end] and self.lines[end][0].isspace():
-                end += 1
             # without an annotation, the docstring's type stays as written, continuation lines and all, and only gains
             # the default at its end
             if param.annotation is None:
-                self.lines[end - 1] += type_annotation.removeprefix(preexisting_line)
+                self.lines[span.stop - 1] += type_annotation.removeprefix(preexisting_line)
             else:
-                self.lines[idx:end] = [type_annotation]
+                self.lines[span.start : span.stop] = [type_annotation]
         else:
             self.lines.insert(at, type_annotation)
 
@@ -205,9 +206,18 @@ class _Fields:
         self.lines[at] += " (optional)"
         return True
 
-    def _append_default(self, at: int, type_annotation: str, param: _Parameter, *, annotated: bool) -> str:
+    def _field_span(self, line: str) -> range:
+        start = self.lines.index(line)
+        end = start + 1
+        while end < len(self.lines) and self.lines[end] and self.lines[end][0].isspace():
+            end += 1
+        return range(start, end)
+
+    def _append_default(
+        self, at: int, type_annotation: str, param: _Parameter, *, annotated: bool, stated_type: str
+    ) -> str:
         if not self.app.config.typehints_defaults or not (
-            formatted_default := format_default(self.app, param.default, annotated=annotated)
+            formatted_default := format_default(self.app, param.default, annotated=annotated, stated_type=stated_type)
         ):
             return type_annotation
         # a braces-after default goes on the :param: line, so append it while at still points there
@@ -219,6 +229,12 @@ class _Fields:
         else:
             self.lines[end] += formatted_default
         return type_annotation
+
+    def _stated_type(self, type_annotation: str, param: _Parameter, span: range) -> str:
+        # an annotation replaces the docstring's type, so no written marker survives
+        if param.annotation is not None and param.shown is not None:
+            return ""
+        return (" ".join(self.lines[span.start : span.stop]) if span else type_annotation).split(":", 2)[2]
 
 
 # `shown` is the type as the annotation names it, an alias by its own name

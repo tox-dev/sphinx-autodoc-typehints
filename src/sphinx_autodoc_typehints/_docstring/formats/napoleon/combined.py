@@ -53,9 +53,11 @@ def type_combined_field_entry(
     if found is None:
         return False
     at, match = found
+    stated_type = ""
     if match["typed"]:
         depths = accumulate((({"(": 1, ")": -1}.get(char, 0) for char in lines[at][match.end() :])), initial=1)
         type_end = next((match.end() + offset for offset, depth in enumerate(depths) if not depth), None)
+        stated_type = lines[at][match.end() : type_end and type_end - 1]
     elif annotation is None or not (field_type := as_field_type(annotation, app.config, kind="parameter")):
         if optional := app.config.typehints_defaults == "optional" and default is not Parameter.empty:
             lines[at] = f"{lines[at][: match.end()]} (optional){lines[at][match.end() :]}"
@@ -67,7 +69,7 @@ def type_combined_field_entry(
     if (
         type_end is None
         or not app.config.typehints_defaults
-        or not (formatted_default := format_default(app, default, annotated=True))
+        or not (formatted_default := format_default(app, default, annotated=True, stated_type=stated_type))
     ):
         return True
     if app.config.typehints_defaults in {"comma", "optional"}:

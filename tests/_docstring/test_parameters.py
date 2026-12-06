@@ -134,6 +134,48 @@ def _defaulted(amount: int = 1) -> None: ...
         ),
         param(
             lambda count=1: count,
+            [":param count: the count", ":type count: int, optional"],
+            [":param count: the count", ":type count: int, optional"],
+            id="optional-already-in-docstring-type",
+            marks=without_rtype(typehints_defaults="optional"),
+        ),
+        param(
+            lambda count=1: count,
+            [":param count: the count", ":type count: :py:class:`int`, *optional*"],
+            [":param count: the count", ":type count: :py:class:`int`, *optional*"],
+            id="optional-already-in-preprocessed-docstring-type",
+            marks=without_rtype(typehints_defaults="optional"),
+        ),
+        param(
+            lambda count=1: count,
+            [":param count: the count", ":type count: :class:`python:int`, :obj:`optional`"],
+            [":param count: the count", ":type count: :class:`python:int`, :obj:`optional`"],
+            id="optional-already-in-cross-referenced-docstring-type",
+            marks=without_rtype(typehints_defaults="optional"),
+        ),
+        param(
+            lambda count=1: count,
+            [":param count: the count", ":type count: dict[str,", "    int], optional"],
+            [":param count: the count", ":type count: dict[str,", "    int], optional"],
+            id="optional-already-in-multi-line-docstring-type",
+            marks=without_rtype(typehints_defaults="optional"),
+        ),
+        param(
+            lambda count=1: count,
+            [":param count: the count", ":type count: Optional[int]"],
+            [":param count: the count", ":type count: Optional[int], optional"],
+            id="optional-after-a-docstring-type-named-optional",
+            marks=without_rtype(typehints_defaults="optional"),
+        ),
+        param(
+            _defaulted,
+            [":param amount: the amount", ":type amount: int, optional"],
+            [":param amount: the amount", f":type amount: {INT}, optional"],
+            id="optional-after-the-annotation-replacing-the-docstring-type",
+            marks=without_rtype(typehints_defaults="optional"),
+        ),
+        param(
+            lambda count=1: count,
             [":param count: the count", ":type count: dict[str,", "    int]"],
             [
                 ":param count: the count",

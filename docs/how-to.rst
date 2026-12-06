@@ -210,7 +210,8 @@ read the source, it keeps the evaluated value.
 Set :confval:`typehints_defaults = "optional" <typehints_defaults>` to show ``unit (str, optional)`` without printing
 the value. Here *optional* means the caller may omit the argument because it has a default; it does not mean the type
 accepts ``None``. The marker appears only for parameters with defaults, including ones whose type is written in the
-docstring rather than in an annotation.
+docstring rather than in an annotation. A docstring type that already ends in ``optional``, as NumPy and Google
+docstrings write ``int, optional``, keeps that one marker.
 
 .. live-example::
 

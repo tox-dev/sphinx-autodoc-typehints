@@ -149,6 +149,18 @@ pytestmark: Final[list[MarkDecorator]] = [mark.sphinx("text", testroot="dummy"),
             marks=without_rtype(typehints_defaults="braces-after"),
         ),
         param(
+            [":Parameters: **second** (*str*) -- the second"],
+            [":Parameters: **second** (*str*, optional) -- the second"],
+            id="typed-in-the-docstring-optional-default",
+            marks=without_rtype(typehints_defaults="optional"),
+        ),
+        param(
+            [":Parameters: **second** (*str, optional*) -- the second"],
+            [":Parameters: **second** (*str, optional*) -- the second"],
+            id="typed-optional-in-the-docstring-optional-default",
+            marks=without_rtype(typehints_defaults="optional"),
+        ),
+        param(
             [":Parameters: **second** (*str* -- the second"],
             [":Parameters: **second** (*str* -- the second"],
             id="typed-in-the-docstring-unclosed",
