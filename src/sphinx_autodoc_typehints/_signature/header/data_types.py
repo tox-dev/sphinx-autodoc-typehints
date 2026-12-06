@@ -43,6 +43,7 @@ from ..._resolve import (  # simplint: ignore[private-import-path]  # root API s
     type_alias_namespace,
     typed_dict_keys,
 )
+from ..text import shortened_if_unparsed
 from .lookup import documented_signatures
 
 if TYPE_CHECKING:
@@ -101,7 +102,7 @@ def render_header_types(app: Sphinx, domain: str, objtype: str, contentnode: add
                 continue
             # the children after the ": " separator are the type
             del typed[2:]
-            typed.extend(parse_annotation(text, app.env))
+            typed.extend(parse_annotation(shortened_if_unparsed(text, app.env), app.env))
             # Sphinx marks each parsed name `refspecific`, which also matches any documented name ending in it, so
             # `type` linked to an attribute `Event.type`; the fields of the same entry look their names up exactly
             for xref in typed.findall(addnodes.pending_xref):

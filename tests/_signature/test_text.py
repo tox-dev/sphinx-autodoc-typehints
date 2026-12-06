@@ -10,7 +10,13 @@ from pytest import mark, param
 from sphinx_autodoc_typehints._signature.text import directive_text, names_other_parameters, signature_type
 
 if TYPE_CHECKING:
+    from sphinx.config import Config
     from sphinx.testing.util import SphinxTestApp
+
+    from sphinx_autodoc_typehints._types import (  # simplint: ignore[private-import-path]  # keep types private
+        Annotation,
+        Hint,
+    )
 
 
 @mark.parametrize(
@@ -62,3 +68,19 @@ def test_signature_type(app: SphinxTestApp, hint: type, expected: str | type[Par
 @mark.sphinx("text", testroot="dummy", confoverrides={"typehints_formatter": hide_type})
 def test_signature_type_hidden_by_formatter(app: SphinxTestApp) -> None:
     assert signature_type(app, Path) is Parameter.empty
+
+
+def _spell_bool(annotation: Annotation, _config: Config) -> str | None:
+    return "true or false" if annotation is bool else None
+
+
+@mark.parametrize(
+    ("hint", "expected"),
+    [
+        param(dict[Path, bool], "dict[Path, true or false]", id="formatter-text-does-not-parse"),
+        param(dict[Path, int], "dict[~pathlib.Path, int]", id="parses"),
+    ],
+)
+@mark.sphinx("text", testroot="dummy", confoverrides={"typehints_formatter": _spell_bool})
+def test_signature_type_shortened_when_it_does_not_parse(app: SphinxTestApp, hint: Hint, expected: str) -> None:
+    assert signature_type(app, hint) == expected
