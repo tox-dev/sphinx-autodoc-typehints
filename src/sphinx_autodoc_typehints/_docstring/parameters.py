@@ -142,6 +142,8 @@ class _Fields:
             if add_combined_field_entry(self.lines, field, entry, later_names):
                 type_combined_field_entry(self.app, self.lines, doc_name, param.shown, param.default)
             else:
+                # the field keeps the stars of `*args` and `**kwargs`, as a field the docstring writes does
+                doc_name = f"{param.stars}{doc_name}"
                 # before the first later parameter the docstring documents, so fields keep signature order
                 at = self.fmt.add_undocumented_param(
                     self.lines,

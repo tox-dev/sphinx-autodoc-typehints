@@ -230,6 +230,12 @@ def _described(first: Annotated[int, Doc("the first")], second: str) -> None: ..
 def _described_external(first: Annotated[int, AnnotatedDoc("the first")], second: str) -> None: ...
 
 
+def _variadic(first: int, *args: str, **kwargs: float) -> None: ...
+
+
+def _described_variadic(*args: Annotated[int, Doc("the values")]) -> None: ...
+
+
 def _field_description(
     metadata: object,  # simplint: ignore[imprecise-annotation]  # metadata may be any object
 ) -> str | None:
@@ -274,6 +280,38 @@ def _field_description(
             [],
             [_FIRST_TYPE, ":param first: the first", _SECOND_TYPE, ":param second:"],
             id="doc-description-alone",
+        ),
+        param(
+            _variadic,
+            [":param first: the first"],
+            [
+                _FIRST_TYPE,
+                ":param first: the first",
+                rf":type \*args: {STR}",
+                r":param \*args:",
+                rf":type \*\*kwargs: {FLOAT}",
+                r":param \*\*kwargs:",
+            ],
+            id="variadic-keeps-stars",
+        ),
+        param(
+            _variadic,
+            [r":param \*\*kwargs: the rest"],
+            [
+                _FIRST_TYPE,
+                ":param first:",
+                rf":type \*args: {STR}",
+                r":param \*args:",
+                rf":type \*\*kwargs: {FLOAT}",
+                r":param \*\*kwargs: the rest",
+            ],
+            id="variadic-before-a-later-starred-param",
+        ),
+        param(
+            _described_variadic,
+            [],
+            [rf":type \*args: {INT}", r":param \*args: the values"],
+            id="variadic-doc-description",
         ),
     ],
 )

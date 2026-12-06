@@ -171,7 +171,7 @@ def test_class_docstring_part_does_not_pair_with_another_directive(app: SphinxTe
                    Constructor docstring.
 
                    Parameters:
-                      **kwargs** ("Unpack"["_TwiceOptions"])
+                      ****kwargs** ("Unpack"["_TwiceOptions"])
 
                    Keyword Arguments:
                       **verbose** ("bool")
