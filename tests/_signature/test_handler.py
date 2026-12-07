@@ -331,6 +331,21 @@ def _kept_class(value: Signature) -> Signature: ...
 def _kept_flag(value: bool) -> None: ...
 
 
+def _kept_labeled(value: Signature, label: str) -> None: ...
+
+
+def _kept_labeled_map(value: dict[Signature, int], label: str) -> None: ...
+
+
+class _Sentinel: ...
+
+
+_SENTINEL: Final[_Sentinel] = _Sentinel()
+
+
+def _kept_sentinel(value: dict[Signature, int] | _Sentinel = _SENTINEL) -> None: ...
+
+
 def _kept_new_type(value: _UserId) -> None: ...
 
 
@@ -361,6 +376,14 @@ def _bool_as_rst(annotation: Annotation, _config: Config) -> str | None:
     return ":class:`bool`" if annotation is bool else None
 
 
+def _str_as_prose(annotation: Annotation, _config: Config) -> str | None:
+    return "plain text" if annotation is str else None
+
+
+def _str_as_lines(annotation: Annotation, _config: Config) -> str | None:
+    return "plain\ntext" if annotation is str else None
+
+
 @mark.parametrize(
     ("func", "expected"),
     [
@@ -389,6 +412,34 @@ def _bool_as_rst(annotation: Annotation, _config: Config) -> str | None:
             "(value: bool) -> None",
             marks=mark.sphinx(confoverrides=_KEPT | {"typehints_formatter": _bool_as_rst}),
             id="formatter-markup",
+        ),
+        # Sphinx parses an argument list that isn't Python by splitting it at every comma, and shows it as written once
+        # that leaves a type's brackets unbalanced
+        param(
+            _kept_labeled_map,
+            "(value: dict[Signature, int], label: plain text) -> None",
+            marks=mark.sphinx(confoverrides=_KEPT | {"typehints_formatter": _str_as_prose}),
+            id="formatter-text-unbalances-the-argument-list",
+        ),
+        # autodoc writes a sentinel default as `<module._Sentinel object>`, which sends the list to that fallback too;
+        # the split leaves `int] | ~module._Sentinel` where the fallback reads a parameter name
+        param(
+            _kept_sentinel,
+            f"(value: dict[Signature, int] | _Sentinel = <{__name__}._Sentinel object>) -> None",
+            marks=mark.sphinx(confoverrides=_KEPT),
+            id="default-splits-the-argument-list",
+        ),
+        param(
+            _kept_labeled,
+            "(value: ~inspect.Signature, label: plain text) -> None",
+            marks=mark.sphinx(confoverrides=_KEPT | {"typehints_formatter": _str_as_prose}),
+            id="formatter-text-splits-the-argument-list",
+        ),
+        param(
+            _kept_labeled_map,
+            "(value: dict[Signature, int], label: plain\ntext) -> None",
+            marks=mark.sphinx(confoverrides=_KEPT | {"typehints_formatter": _str_as_lines}),
+            id="formatter-text-breaks-the-signature",
         ),
         param(
             _kept_new_type,
