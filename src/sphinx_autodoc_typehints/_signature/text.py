@@ -49,8 +49,7 @@ def signature_type(
     )
 
 
-# the Python domain shows a type it can't parse, such as a formatter's `dict[~pathlib.Path, true or false]`, as written,
-# so drop the tilde and the modules that parsing would hide
+# the Python domain shows a type it can't parse as written, so strip the `~module.` that parsing would hide
 def shortened_if_unparsed(text: str, env: BuildEnvironment) -> str:
     if (
         "~" not in text
@@ -72,8 +71,7 @@ _SHORTENED_NAME: Final[re.Pattern[str]] = re.compile(
 )
 
 
-# Sphinx shows an argument list it can't read as Python through a fallback that splits it at every comma, so a type
-# spanning a comma reaches it in pieces it shows as written, and unbalanced brackets make it show the whole list so
+# Sphinx's fallback for a non-Python argument list splits at every comma, so a type spanning a comma arrives in pieces
 def shortened_for_fallback(signature: str, env: BuildEnvironment) -> str:
     # the Python domain splits the signature with this pattern, and shows one it can't split as written
     if (found := py_sig_re.match(f"_{signature}")) is None:
