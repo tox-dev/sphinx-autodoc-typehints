@@ -6,6 +6,20 @@
 
 .. towncrier release notes start
 
+.. _release-3-17-10:
+
+**********************
+ 3.17.10 (2026-12-09)
+**********************
+
+.. _release-3-17-10-fixed:
+
+Fixed
+-----
+
+- Show ``Path`` instead of ``~pathlib.Path`` in signature types the Python domain can't parse, such as text from a
+  :confval:`typehints_formatter` (:pr:`1159`) by :user:`vinilpolepalli` and :user:`gaborbernat`.
+
 .. _release-3-17-9:
 
 *********************
