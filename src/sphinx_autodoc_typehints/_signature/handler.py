@@ -52,7 +52,7 @@ from .._state import (  # simplint: ignore[private-import-path]  # init cycle
 )
 from .._warnings import warn  # simplint: ignore[private-import-path]  # init cycle
 from .header.overloads import signature_overloads
-from .text import directive_text, names_other_parameters, signature_type
+from .text import directive_text, names_other_parameters, shortened_for_fallback, signature_type
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -115,7 +115,9 @@ def process_signature(
     if overloads:
         # the return is what tells overloads apart, so each shows it
         texts = [
-            directive_text(app, stringify_signature(overload, unqualified_typehints=unqualified))
+            directive_text(
+                app, shortened_for_fallback(stringify_signature(overload, unqualified_typehints=unqualified), app.env)
+            )
             for overload in overloads
         ]
         # the directive shows the first, and each other overload on a line of its own
@@ -127,7 +129,7 @@ def process_signature(
         show_return_annotation=app.config.typehints_use_signature_return and not isclass(obj),
         unqualified_typehints=unqualified,
     )
-    return directive_text(app, formatted), None
+    return directive_text(app, shortened_for_fallback(formatted, app.env)), None
 
 
 def _target(

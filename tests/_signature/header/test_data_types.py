@@ -15,10 +15,14 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from conftest import BuildText, MakeApp, MakeModule
+    from sphinx.config import Config
     from sphinx.testing.util import SphinxTestApp
 
     from _signature.conftest import (  # simplint: ignore[private-import-path]  # Shared test fixture
         BuildDoctree,
+    )
+    from sphinx_autodoc_typehints._types import (  # simplint: ignore[private-import-path]  # keep types private
+        Annotation,
     )
 
 pytestmark: Final[MarkDecorator] = mark.sphinx("text", testroot="headers")
@@ -133,6 +137,18 @@ def test_header_type_renders_like_a_field(build_text: BuildText, rst: str, expec
 @mark.sphinx("text", testroot="headers", confoverrides={"typehints_formatter": hide_type})
 def test_header_type_hidden_by_formatter(build_text: BuildText, rst: str, expected: str) -> None:
     assert build_text(rst).splitlines()[0] == expected
+
+
+def _spell_str(annotation: Annotation, _config: Config) -> str | None:
+    return "plain text" if annotation is str else None
+
+
+@mark.sphinx("text", testroot="headers", confoverrides={"typehints_formatter": _spell_str})
+def test_header_type_shortened_when_formatter_text_does_not_parse(build_text: BuildText) -> None:
+    # Sphinx shows a type it can't parse as written, so `~header_module.Engine` would keep its module and tilde
+    first = build_text(".. autoattribute:: header_module.Engined.starter").splitlines()[0]
+
+    assert first == "Engined.starter: Callable[[Engine[plain text]], None]"
 
 
 @mark.parametrize(
