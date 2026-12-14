@@ -1,2 +1,3 @@
-Bind type parameters by identity when expanding subscripted PEP 695 type aliases, fixing reordered, omitted,
-``ParamSpec``, ``TypeVarTuple``, and PEP 696 defaulted parameters.
+Fix generic aliases that reorder or omit parameters, including callable and variadic aliases. For example, given
+``type Swapped[Key, Value] = dict[Value, Key]``, the docs now show ``Swapped[str, int]`` as ``dict[int, str]``.
+Omitted arguments use their :pep:`696` defaults.

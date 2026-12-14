@@ -112,39 +112,30 @@ def format_annotation(annotation: RenderNode, config: Config, *, short_literals:
     and a recursive walk would exhaust the interpreter recursion limit. An alias referencing itself renders as a
     cross-reference to its own name.
     """
-    # active holds the aliases whose current expansion can recurse back to themselves
-    root_guard = _recursion_guard(annotation)
-    active = {root_guard} if root_guard is not None else set()
-    stack: list[tuple[_Frame, int | None]] = [
-        (_format_node(annotation, config, short_literals=short_literals), root_guard)
+    active: set[int] = set()
+    stack: list[tuple[_Frame, RenderNode]] = [
+        (_format_node(annotation, config, active, short_literals=short_literals), annotation)
     ]
     rendered: str | None = None
     while True:
-        frame, guard = stack[-1]
+        frame, node = stack[-1]
         child = next(frame) if rendered is None else frame.send(rendered)
         if isinstance(child, _Rendered):
             stack.pop()
-            if guard is not None:
-                active.discard(guard)
+            if (alias := underlying_type_alias(node)) is not None:
+                active.discard(id(alias))
             if not stack:
                 return child.text
             rendered = child.text
-        elif (alias := underlying_type_alias(child)) is not None and id(alias) in active:
+            continue
+        if (alias := underlying_type_alias(child)) is not None and id(alias) in active:
             rendered = alias_crossref(alias, config) or alias_name_reference(alias, config)
         else:
-            if (child_guard := _recursion_guard(child)) is not None:
-                active.add(child_guard)
-            stack.append((_format_node(child, config, short_literals=short_literals), child_guard))
+            stack.append((_format_node(child, config, active, short_literals=short_literals), child))
             rendered = None
 
 
-def _recursion_guard(annotation: RenderNode) -> int | None:
-    if (alias := underlying_type_alias(annotation)) is None:
-        return None
-    return id(alias) if reaches_itself(alias, None if is_type_alias(annotation) else get_args(annotation)) else None
-
-
-def _format_node(annotation: RenderNode, config: Config, *, short_literals: bool) -> _Frame:
+def _format_node(annotation: RenderNode, config: Config, active: set[int], *, short_literals: bool) -> _Frame:
     formatter: TypehintsFormatter | ContextualTypehintsFormatter | None = config.typehints_formatter
     subject = annotation.value if isinstance(annotation, WrittenTypeAlias) else annotation
     formatted = None
@@ -172,9 +163,9 @@ def _format_node(annotation: RenderNode, config: Config, *, short_literals: bool
     elif isinstance(annotation, TypeAliasForwardRef):
         yield from _forward_alias(annotation, config)
     elif is_type_alias(annotation):
-        yield from _type_alias(annotation, config)
+        yield from _type_alias(annotation, config, active)
     elif is_type_alias(alias := get_origin(annotation)) or isinstance(alias, TypeAliasForwardRef):
-        yield from _subscripted_alias(annotation, alias, config)
+        yield from _subscripted_alias(annotation, alias, config, active)
     else:
         yield from _class_reference(annotation, config, short_literals=short_literals)
 
@@ -265,13 +256,15 @@ def _documented_alias(env: BuildEnvironment, module_prefix: str, name: str) -> s
     )
 
 
-def _type_alias(annotation: TypeAliasType, config: Config) -> _Frame:
+def _type_alias(annotation: TypeAliasType, config: Config, active: set[int]) -> _Frame:
     if (crossref := alias_crossref(annotation, config)) is not None:
         yield _Rendered(text=crossref)
     else:
         # named before the value evaluates, which can run a TYPE_CHECKING block that imports the module re-exporting it
         reference = alias_name_reference(annotation, config)
         if can_expand_alias(annotation, config):
+            if reaches_itself(annotation, None):
+                active.add(id(annotation))
             expanded = yield annotation.__value__
             yield _Rendered(text=defer_alias_choice(config, reference, expanded) or expanded)
         else:
@@ -281,7 +274,7 @@ def _type_alias(annotation: TypeAliasType, config: Config) -> _Frame:
 # `NDArray[np.void]` of `type NDArray[ScalarT] = ...` is a plain types.GenericAlias, which would otherwise render
 # as the name of its class
 def _subscripted_alias(
-    annotation: Hint | NewType | None, alias: TypeAliasType | TypeAliasForwardRef, config: Config
+    annotation: Hint | NewType | None, alias: TypeAliasType | TypeAliasForwardRef, config: Config, active: set[int]
 ) -> _Frame:
     args = get_args(annotation)
     expanded: str | None = None
@@ -291,6 +284,8 @@ def _subscripted_alias(
         rendered_alias = crossref
     else:
         if can_expand_alias(alias, config) and (substituted := expand_alias(alias, args)) is not UNEXPANDED:
+            if reaches_itself(alias, args):
+                active.add(id(alias))
             expanded = yield substituted
         # cannot expand, so name the alias instead of leaking its type params
         rendered_alias = alias_name_reference(alias, config)

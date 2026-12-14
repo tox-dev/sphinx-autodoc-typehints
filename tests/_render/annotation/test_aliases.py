@@ -179,6 +179,9 @@ type WrapInTypingCallable[First, Second] = typing.Callable[[First], OnlyParams[[
 type BadConcatPrefix[Result, **Params] = Callable[Concatenate[Callable[Params, Result], Params], Result]
 type BareTypingCallable[Element] = typing.Callable
 type WithBareCallable[Element] = tuple[Element, typing.Callable]
+type Either[Left, Right] = Left | Right
+type Tagged[Element] = Annotated[Element, Tagged]
+type Maybe[Element] = Element | None
 type OptList[Element] = list[Element] | None
 type IntOrList[Element] = int | list[Element]
 type ConstCallback[Element] = Callable[[int], Element]
@@ -239,7 +242,8 @@ class OuterScope[OuterItem, **OuterParams, *OuterItems]:
     type WithStar[Element] = tuple[Element, *OuterItems]
     type OuterCallback[**Params] = Callable[Params, OuterItem]
     type NestedConcat[Head] = WrapConcat[Head, Concatenate[int, OuterParams]]
-    type FixedOuterStar[Element] = FixedThree[*OuterItems]  # ty: ignore[invalid-type-arguments,invalid-type-form]  # test
+    # The outer tuple has no known length.
+    type FixedOuterStar[Element] = FixedThree[*OuterItems]  # ty: ignore[invalid-type-arguments,invalid-type-form]
     type RevOuterStar[Element] = RevStar[*OuterItems]  # ty: ignore[invalid-type-form]  # tested unexpanded
     type RevOuterStarTail[Element] = RevStar[*OuterItems, Element]
 
@@ -274,6 +278,22 @@ def test_alias_name_reference(
 def import_render_types_fixture(monkeypatch: MonkeyPatch, rootdir: Path) -> Callable[[str], ModuleType]:
     monkeypatch.syspath_prepend(rootdir / "test-render-types")
     return import_module
+
+
+def test_custom_formatter_keeps_alias_lazy(config: Config) -> None:
+    class Box[Item]:
+        evaluated = False
+
+        def __class_getitem__(cls, item: type) -> type:
+            cls.evaluated = True
+            return item
+
+    type Lazy = Box[int]
+
+    config.typehints_formatter = lambda _annotation, _config: "custom"
+    assert (format_annotation(Lazy, config), Box.evaluated) == ("custom", False)
+    config.typehints_formatter = None
+    assert format_annotation(Lazy, config) == ":py:class:`int`"
 
 
 def test_alias_name_reference_without_a_module(config: Config) -> None:
@@ -608,6 +628,15 @@ def test_parent_package_alias_does_not_replace_guarded_overload(build_text: Buil
             WithBareCallable[int],
             r":py:class:`tuple`\ \[:py:class:`int`, :py:data:`~typing.Callable`]",
             id="tuple-with-bare-typing-callable",
+        ),
+        param(Either[None, None], ":sphinx_autodoc_typehints_constant:`None`", id="union-of-none"),
+        param(Tagged[Tagged[int]], ":py:class:`int`", id="alias-in-metadata"),
+        param(
+            Maybe["Leaf"],
+            r"Leaf | :sphinx_autodoc_typehints_constant:`None`"
+            if version_info >= (3, 14)
+            else r":py:data:`~typing.Optional`\ \[Leaf]",
+            id="union-with-forward-reference",
         ),
         param(
             OptList[int],
