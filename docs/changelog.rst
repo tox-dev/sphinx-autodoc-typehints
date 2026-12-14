@@ -6,6 +6,21 @@
 
 .. towncrier release notes start
 
+.. _release-3-17-11:
+
+**********************
+ 3.17.11 (2026-12-14)
+**********************
+
+.. _release-3-17-11-fixed:
+
+Fixed
+-----
+
+- Fix generic aliases that reorder or omit parameters, including callable and variadic aliases. For example, given
+  ``type Swapped[Key, Value] = dict[Value, Key]``, the docs now show ``Swapped[str, int]`` as ``dict[int, str]``.
+  Omitted arguments use their :PEP:`696` defaults (:pr:`1163`) by :user:`cosmoh8sgrass` and :user:`gaborbernat`.
+
 .. _release-3-17-10:
 
 **********************
