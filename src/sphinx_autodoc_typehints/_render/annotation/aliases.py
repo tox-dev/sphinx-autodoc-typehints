@@ -3,63 +3,162 @@
 from __future__ import annotations
 
 __lazy_modules__ = [
+    "collections.abc",
+    "functools",
     "inspect",
+    "itertools",
+    "operator",
     "sphinx_autodoc_typehints._objects",
+    "sphinx_autodoc_typehints._refs",
+    "sphinx_autodoc_typehints._types",
     "types",
     f"{__spec__.parent.rsplit('.', 1)[0]}.context",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
     f"{__spec__.parent}.names",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
 ]
 
+import typing  # preserves typing.Callable distinct from collections.abc.Callable
+from collections.abc import Callable
+from functools import reduce
 from inspect import getmodule
+from itertools import chain
+from operator import or_
 from sys import modules
-from types import ModuleType
-from typing import TYPE_CHECKING, TypeAliasType, get_args, get_origin
+from types import GenericAlias, ModuleType, UnionType
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Concatenate,
+    Literal,
+    ParamSpec,
+    TypeAliasType,
+    TypeVar,
+    TypeVarTuple,
+    Union,
+    Unpack,
+    cast,
+    get_args,
+    get_origin,
+)
 
 from sphinx_autodoc_typehints._objects import (  # simplint: ignore[private-import-path]  # init cycle
     enclosing_scopes,
+)
+from sphinx_autodoc_typehints._refs import (  # simplint: ignore[private-import-path]  # init cycle
+    is_type_alias,
+)
+from sphinx_autodoc_typehints._types import (  # simplint: ignore[private-import-path]  # init cycle
+    sentinel,
 )
 
 from ..context import render_context
 from .names import fixup_module_name, name_prefix
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from sphinx.config import Config
 
     from . import RenderNode, TypeParam
 
 
-def reaches_itself(alias: TypeAliasType) -> bool:
-    """
-    Return whether the value of `alias`, or of an alias it names on the way, leads back to `alias`.
+UNEXPANDED = sentinel(  # simplint: ignore[missing-final]  # ty rejects Final sentinels as types, astral-sh/ty#4737
+    "UNEXPANDED",
+)
 
-    Only such an alias can recurse; one that nests in its own arguments, as `Pair[Pair[int]]`, expands fully. An alias
-    whose value does not evaluate yet counts as recursive, so the walk does not expand its value.
+
+def reaches_itself(alias: TypeAliasType, args: tuple[RenderNode, ...] | None) -> bool:
     """
-    seen: set[int] = set()
-    pending: list[RenderNode] = [alias]
+    Return whether the value or an omitted default of `alias`, or of an alias it names, leads back to `alias`.
+
+    Only such an alias can recurse; one that nests in its own arguments, as `Pair[Pair[int]]` or an alias whose
+    recursive default is overridden by an explicit argument, expands fully. An alias whose value or parameter metadata
+    does not evaluate yet counts as recursive, so the walk does not expand its value.
+    """
+    seen_values = {id(alias)}
+    seen_defaults: set[int] = set()
+    pending: list[RenderNode] = [alias.__value__]
+    if args is not None:
+        _enqueue_omitted_defaults(pending, seen_defaults, alias.__type_params__, args)
     while pending:
         if (inner := underlying_type_alias(node := pending.pop())) is not None:
-            if (inner is alias and seen) or not _alias_value_evaluates(inner):
+            if inner is alias or not _alias_evaluates(inner):
                 return True
-            if id(inner) not in seen:
-                seen.add(id(inner))
+            if id(inner) not in seen_values:
+                seen_values.add(id(inner))
                 pending.append(inner.__value__)
-        pending.extend(node if isinstance(node, list | tuple) else get_args(node))
+            if not is_type_alias(node):
+                _enqueue_omitted_defaults(pending, seen_defaults, inner.__type_params__, get_args(node))
+        children = node if isinstance(node, list | tuple) else get_args(node)
+        pending.extend(children[:1] if get_origin(node) is Annotated else children)
     return False
+
+
+def _enqueue_omitted_defaults(
+    pending: list[RenderNode],
+    seen_defaults: set[int],
+    params: tuple[TypeParam, ...],
+    args: tuple[RenderNode, ...],
+) -> None:
+    for param in _omitted_defaults(params, args):
+        if id(param) not in seen_defaults:
+            seen_defaults.add(id(param))
+            pending.append(getattr(param, "__default__", None))
+
+
+def _omitted_defaults(params: tuple[TypeParam, ...], args: tuple[RenderNode, ...]) -> tuple[TypeParam, ...]:
+    expanded = tuple(chain.from_iterable(map(_unpack_star_item, args)))
+    if any(_unpacked_inner(arg) is not None for arg in expanded):
+        return ()
+    star_at = next((index for index, param in enumerate(params) if isinstance(param, TypeVarTuple)), None)
+    if star_at is None:
+        return tuple(param for param in params[len(expanded) :] if getattr(param, "has_default", lambda: False)())
+    if params[star_at + 1 :]:
+        return ()
+    omitted = [param for param in params[len(expanded) : star_at] if getattr(param, "has_default", lambda: False)()]
+    if len(args) <= star_at and len(expanded) <= star_at and getattr(params[star_at], "has_default", lambda: False)():
+        omitted.append(params[star_at])
+    return tuple(omitted)
+
+
+def _unpack_star_item(item: RenderNode) -> tuple[RenderNode, ...]:
+    # flatten fixed-length unpacked tuples like `*tuple[str, bool]` or `*tuple[()]`, leaving variadic `*tuple[int, ...]`
+    if (
+        (inner := _unpacked_inner(item)) is not None
+        and get_origin(inner) is tuple
+        and Ellipsis not in (inner_args := get_args(inner))
+    ):
+        return tuple(chain.from_iterable(map(_unpack_star_item, inner_args)))
+    return (item,)
+
+
+def _unpacked_inner(item: RenderNode) -> RenderNode | None:
+    if get_origin(item) is Unpack:
+        return get_args(item)[0]
+    if isinstance(item, GenericAlias) and item.__unpacked__:
+        return item
+    return None
 
 
 def underlying_type_alias(annotation: RenderNode) -> TypeAliasType | None:
     """Return the PEP 695 alias an annotation is, or the one a subscripted alias parametrizes."""
-    if isinstance(annotation, TypeAliasType):
+    if is_type_alias(annotation):
         return annotation
-    if isinstance(origin := get_origin(annotation), TypeAliasType):
+    if is_type_alias(origin := get_origin(annotation)):
         return origin
     return None
 
 
-def _alias_value_evaluates(alias: TypeAliasType) -> bool:
+def _alias_evaluates(alias: TypeAliasType) -> bool:
     try:
         _ = alias.__value__
+    except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+        return False
+    return all(map(_type_param_evaluates, alias.__type_params__))
+
+
+def _type_param_evaluates(param: TypeParam) -> bool:
+    try:
+        _ = [getattr(param, f"__{kind}__", None) for kind in ("bound", "constraints", "default")]
     except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
         return False
     return True
@@ -145,22 +244,267 @@ def can_expand_alias(alias: TypeAliasType, config: Config) -> bool:
         return _alias_evaluates(alias)
 
 
-def _alias_evaluates(alias: TypeAliasType) -> bool:
-    return _alias_value_evaluates(alias) and all(map(_type_param_evaluates, alias.__type_params__))
+def expand_alias(alias: TypeAliasType, args: tuple[RenderNode, ...]) -> RenderNode | UNEXPANDED:
+    """
+    Substitute `args` into `alias.__value__` by parameter identity rather than position in the value.
+
+    Python collects `value.__parameters__` in order of first appearance, which differs from `alias.__type_params__`
+    when the value reorders or drops parameters, and PEP 696 lets callers omit trailing parameters with defaults.
+    Returns `UNEXPANDED` when `args` do not match `alias.__type_params__` or the value rejects the substituted
+    arguments.
+    """
+    if (bound := _bind_type_params(alias.__type_params__, args)) is None:
+        return UNEXPANDED
+    return _substitute_type_params(alias.__value__, bound)
 
 
-def _type_param_evaluates(param: TypeParam) -> bool:
+def _bind_type_params(
+    params: tuple[TypeParam, ...], args: tuple[RenderNode, ...]
+) -> dict[TypeParam, RenderNode | tuple[RenderNode, ...]] | None:
+    expanded = tuple(chain.from_iterable(map(_unpack_star_item, args)))
+    unbounded = [index for index, item in enumerate(expanded) if _unpacked_inner(item) is not None]
+    if len(unbounded) > 1:
+        return None
+    bound = _bind_expanded(params, args, expanded, unbounded)
+    if bound is None or any(value is UNEXPANDED for value in bound.values()):
+        return None
+    return bound
+
+
+def _bind_expanded(
+    params: tuple[TypeParam, ...],
+    args: tuple[RenderNode, ...],
+    expanded: tuple[RenderNode, ...],
+    unbounded: list[int],
+) -> dict[TypeParam, RenderNode | tuple[RenderNode, ...]] | None:
+    # a sole ParamSpec accepts bare arguments as a list, as `Alias[int]` or `Alias[int, str]` for `Alias[[int, str]]`
+    if len(params) == 1 and isinstance(params[0], ParamSpec) and expanded:
+        raw: RenderNode = (
+            expanded[0]
+            if len(expanded) == 1 and (isinstance(expanded[0], tuple) or _is_param_expr(expanded[0]))
+            else list(expanded)
+        )
+        return {params[0]: _normalize_param_arg(params[0], raw)}
+    star_at = next((index for index, param in enumerate(params) if isinstance(param, TypeVarTuple)), None)
+    if star_at is None:
+        if unbounded:
+            return _bind_variadic_fixed(params, expanded, unbounded[0])
+        return None if len(expanded) > len(params) else _fill_defaults(params, expanded)
+    if unbounded:
+        return _bind_variadic_star(params, star_at, expanded, unbounded[0])
+    return _bind_star_params(params, star_at, expanded, star_omitted=len(args) <= star_at and len(expanded) <= star_at)
+
+
+def _is_param_expr(arg: RenderNode) -> bool:
+    return arg is Ellipsis or isinstance(arg, list | ParamSpec) or get_origin(arg) is Concatenate
+
+
+def _normalize_param_arg(param: TypeParam, arg: RenderNode) -> RenderNode:
+    # typing turns a list filling a ParamSpec slot into a tuple on GenericAlias substitution; flatten unpacked fixed
+    # tuples inside explicit ParamSpec parameter lists and reject multiple variadic unpacks
+    if isinstance(param, ParamSpec) and isinstance(arg, list | tuple):
+        expanded = list(chain.from_iterable(map(_unpack_star_item, arg)))
+        return UNEXPANDED if sum(_unpacked_inner(item) is not None for item in expanded) > 1 else expanded
+    return arg
+
+
+def _bind_variadic_fixed(
+    params: tuple[TypeParam, ...], expanded: tuple[RenderNode, ...], var_at: int
+) -> dict[TypeParam, RenderNode | tuple[RenderNode, ...]] | None:
+    prefix, suffix = expanded[:var_at], expanded[var_at + 1 :]
+    if (elem := _variadic_tuple_element(expanded[var_at])) is None or len(prefix) + len(suffix) > len(params):
+        return None
+    return _fill_defaults(params, (*prefix, *(elem,) * (len(params) - len(prefix) - len(suffix)), *suffix))
+
+
+def _variadic_tuple_element(item: RenderNode) -> RenderNode | None:
+    if (
+        (inner := _unpacked_inner(item)) is not None
+        and get_origin(inner) is tuple
+        and (inner_args := get_args(inner))[-1:] == (Ellipsis,)
+    ):
+        return inner_args[0]
+    return None
+
+
+def _fill_defaults(
+    params: tuple[TypeParam, ...], args: tuple[RenderNode, ...]
+) -> dict[TypeParam, RenderNode | tuple[RenderNode, ...]] | None:
+    bound: dict[TypeParam, RenderNode | tuple[RenderNode, ...]] = {
+        param: _normalize_param_arg(param, arg) for param, arg in zip(params, args, strict=False)
+    }
+    for param in params[len(args) :]:
+        if (
+            not getattr(param, "has_default", lambda: False)()
+            or (value := _substitute_type_params(getattr(param, "__default__", None), bound)) is UNEXPANDED
+        ):
+            return None
+        bound[param] = _normalize_param_arg(param, value)
+    return bound
+
+
+def _bind_variadic_star(
+    params: tuple[TypeParam, ...], star_at: int, expanded: tuple[RenderNode, ...], var_at: int
+) -> dict[TypeParam, RenderNode | tuple[RenderNode, ...]] | None:
+    prefix, var_item, suffix = expanded[:var_at], expanded[var_at], expanded[var_at + 1 :]
+    missing_before = max(0, star_at - len(prefix))
+    missing_after = max(0, len(params) - star_at - 1 - len(suffix))
+    if missing_before or missing_after:
+        if (elem := _variadic_tuple_element(var_item)) is None:
+            return None
+        expanded = (*prefix, *(elem,) * missing_before, var_item, *(elem,) * missing_after, *suffix)
+    return _bind_star_params(params, star_at, expanded, star_omitted=False)
+
+
+def _bind_star_params(
+    params: tuple[TypeParam, ...], star_at: int, args: tuple[RenderNode, ...], *, star_omitted: bool
+) -> dict[TypeParam, RenderNode | tuple[RenderNode, ...]] | None:
+    before, star, after = params[:star_at], params[star_at], params[star_at + 1 :]
+    if len(args) < len(before) + len(after):
+        if after or (bound := _fill_defaults(before, args)) is None:
+            return None
+        star_end = star_at
+    else:
+        star_end = len(args) - len(after)
+        bound = {param: _normalize_param_arg(param, arg) for param, arg in zip(before, args[:star_at], strict=True)}
+    if star_omitted and getattr(star, "has_default", lambda: False)():
+        if (default := _substitute_type_params(getattr(star, "__default__", None), bound)) is UNEXPANDED:
+            return None
+        bound[star] = (default,)
+    else:
+        bound[star] = args[star_at:star_end]
+    bound.update((param, _normalize_param_arg(param, arg)) for param, arg in zip(after, args[star_end:], strict=True))
+    return bound
+
+
+def _substitute_type_params(
+    value: RenderNode, bound: Mapping[TypeParam, RenderNode | tuple[RenderNode, ...]]
+) -> RenderNode | UNEXPANDED:
+    if isinstance(value, TypeVar | ParamSpec):
+        return bound.get(value, value)
+    if isinstance(value, TypeVarTuple) and value in bound:
+        return UNEXPANDED
+    if isinstance(value, list | tuple):
+        if (items := _substitute_args(tuple(value), bound)) is None:
+            return value
+        return UNEXPANDED if items is UNEXPANDED else type(value)(items)
+    # a bare generic class or alias lists its own parameters, yet names the unsubscripted object itself
+    if isinstance(value, type | str) or is_type_alias(value):
+        return value
+    return _substitute_compound(value, bound)
+
+
+def _substitute_args(
+    args: tuple[RenderNode, ...], bound: Mapping[TypeParam, RenderNode | tuple[RenderNode, ...]]
+) -> tuple[RenderNode, ...] | UNEXPANDED | None:
+    new_args: list[RenderNode] = []
+    changed = False
+    for item in args:
+        if get_origin(item) is Unpack and isinstance(tvt := get_args(item)[0], TypeVarTuple):
+            if tvt in bound:
+                changed = True
+                for element in cast("tuple[RenderNode, ...]", bound[tvt]):
+                    new_args.extend(_unpack_star_item(element))
+            else:
+                new_args.append(item)
+        else:
+            if (substituted := _substitute_type_params(item, bound)) is UNEXPANDED:
+                return UNEXPANDED
+            if substituted is not item:
+                changed = True
+            new_args.append(substituted)
+    return tuple(new_args) if changed else None
+
+
+def _substitute_compound(
+    value: RenderNode, bound: Mapping[TypeParam, RenderNode | tuple[RenderNode, ...]]
+) -> RenderNode | UNEXPANDED:
+    if (origin := get_origin(value)) is Callable and get_args(value):
+        return _substitute_callable(value, bound)
+    if origin is Concatenate:
+        return _substitute_concatenate(value, bound)
+    if (args := _subscript_args(value, origin)) is None or (new_args := _substitute_args(args, bound)) is None:
+        return value
+    return UNEXPANDED if new_args is UNEXPANDED else _rebuild_subscript(value, origin, new_args)
+
+
+def _substitute_callable(
+    value: RenderNode, bound: Mapping[TypeParam, RenderNode | tuple[RenderNode, ...]]
+) -> RenderNode | UNEXPANDED:
+    params_arg, ret_arg = get_args(value)
+    new_params = _substitute_type_params(params_arg, bound)
+    new_ret = _substitute_type_params(ret_arg, bound)
+    if new_params is UNEXPANDED or new_ret is UNEXPANDED or not _is_param_expr(new_params):
+        return UNEXPANDED
+    # ty treats a runtime selection between the two Callable forms as unsubscriptable.
+    return (typing.Callable if type(value).__module__ == "typing" else Callable)[  # ty: ignore[not-subscriptable]
+        new_params, new_ret
+    ]
+
+
+def _substitute_concatenate(
+    value: RenderNode, bound: Mapping[TypeParam, RenderNode | tuple[RenderNode, ...]]
+) -> RenderNode | UNEXPANDED:
+    *prefix, tail = get_args(value)
+    new_prefix = _substitute_args(tuple(prefix), bound)
+    new_tail = _substitute_type_params(tail, bound)
+    if new_prefix is UNEXPANDED or new_tail is UNEXPANDED:
+        return UNEXPANDED
+    prefix_items = prefix if new_prefix is None else list(new_prefix)
+    if isinstance(new_tail, list):
+        return [*prefix_items, *new_tail]
+    tail_args = get_args(new_tail) if get_origin(new_tail) is Concatenate else (new_tail,)
     try:
-        _ = [getattr(param, f"__{kind}__", None) for kind in ("bound", "constraints", "default")]
-    except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
-        return False
-    return True
+        return Concatenate[*prefix_items, *tail_args]
+    except TypeError:
+        return UNEXPANDED
+
+
+def _subscript_args(value: RenderNode, origin: RenderNode) -> tuple[RenderNode, ...] | None:
+    if origin is Literal:
+        return None
+    if origin is Annotated:
+        return (get_args(value)[0],)
+    if type(value) is GenericAlias or isinstance(value, UnionType) or origin in {Union, Unpack}:
+        return get_args(value)
+    if callable(getattr(value, "copy_with", None)) and isinstance(args := getattr(value, "__args__", None), tuple):
+        return args
+    return None
+
+
+def _rebuild_subscript(value: RenderNode, origin: RenderNode, new_args: tuple[RenderNode, ...]) -> RenderNode:
+    if type(value) is GenericAlias:
+        rebuilt = GenericAlias(
+            value.__origin__,  # ty: ignore[invalid-argument-type]  # any origin works at runtime
+            new_args,
+        )
+        return cast(
+            "RenderNode",
+            Unpack[
+                rebuilt  # ty: ignore[invalid-type-form]  # https://github.com/astral-sh/ty/issues/727
+            ]
+            if value.__unpacked__
+            else rebuilt,
+        )
+    # typing.Union normalizes None and quoted forward references before combining them.
+    if isinstance(value, UnionType) and not any(arg is None or isinstance(arg, str) for arg in new_args):
+        return reduce(or_, new_args)
+    if origin is Union or isinstance(value, UnionType):
+        # ruff:ignore[non-pep604-annotation-union]  # quoted forward references require typing.Union
+        return Union[new_args]
+    if origin is Annotated:
+        return Annotated[new_args[0], *get_args(value)[1:]]
+    if origin is Unpack:
+        return cast("RenderNode", Unpack[new_args[0]])
+    return value.copy_with(new_args)  # ty: ignore[unresolved-attribute]  # verified callable in _subscript_args
 
 
 __all__ = [
+    "UNEXPANDED",
     "alias_crossref",
     "alias_name_reference",
     "can_expand_alias",
+    "expand_alias",
     "reaches_itself",
     "underlying_type_alias",
 ]

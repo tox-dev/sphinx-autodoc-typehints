@@ -639,6 +639,10 @@ Python 3.12, :pep:`695`, names a type with ``type Vector = list[float]``. The na
 to names defined further down. An alias may take type parameters, ``type Pairs[K] = dict[K, K]``. An alias the docs
 document renders by its name and links to its entry; :ref:`how-to:Link type aliases` covers the other cases.
 
+When the extension expands an alias, it matches arguments in the order the alias declares its parameters.
+For example, given ``type Swapped[Key, Value] = dict[Value, Key]``, ``Swapped[str, int]`` expands to ``dict[int, str]``.
+Omitted arguments take their :pep:`696` defaults when available.
+
 .. live-example::
 
     extensions = ["sphinx.ext.autodoc", "sphinx_autodoc_typehints"]
