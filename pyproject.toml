@@ -83,6 +83,7 @@ test = [
   "typing-extensions>=4.16",
 ]
 type = [
+  "sphinxcontrib-mermaid>=2.1.1",
   "ty<0.0.89,>=0.0.88",
   { include-group = "test" },
 ]

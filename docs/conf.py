@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from docutils import nodes
+from sphinx_design.shared import PassthroughTextElement
+from sphinxcontrib.mermaid import mermaid
 
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -94,6 +96,7 @@ def setup(app: Sphinx) -> None:
     """Keep event links and repeated release labels resolvable."""
     app.add_object_type("event", "event")
     app.connect("doctree-read", _label_release_categories, priority=400)
+    app.connect("doctree-resolved", _render_markdown_nodes)
 
 
 def _label_release_categories(app: Sphinx, document: nodes.document) -> None:
@@ -116,3 +119,12 @@ def _label_release_categories(app: Sphinx, document: nodes.document) -> None:
         if anchor := next((identifier for identifier in section["ids"] if identifier.startswith("release-")), None):
             section["ids"] = [anchor]
             section[0].rawsource = anchor
+
+
+def _render_markdown_nodes(app: Sphinx, tree: nodes.document, _docname: str) -> None:
+    if app.builder.format != "markdown":
+        return
+    for diagram in tree.findall(mermaid):
+        diagram.replace_self(nodes.literal_block("", diagram["code"], language="mermaid"))
+    for card in tree.findall(PassthroughTextElement):
+        card.replace_self(nodes.paragraph("", "", *card.children))
