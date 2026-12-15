@@ -1,10 +1,10 @@
 [build-system]
-build-backend = "hatchling.build"
+build-backend = "python_sbom_backend:hatchling"
 requires = [
   "hatch-fancy-pypi-readme>=25.1",
   "hatch-vcs>=0.5",
   "hatchling>=1.32.4",
-  "python-sbom[hatch]>=0.1.2",
+  "python-sbom-backend>=0.1",
 ]
 
 [project]
@@ -83,6 +83,7 @@ test = [
   "typing-extensions>=4.16",
 ]
 type = [
+  "sphinxcontrib-mermaid>=2.1.1",
   "ty<0.0.89,>=0.0.88",
   { include-group = "test" },
 ]
@@ -107,7 +108,8 @@ build = [
   "hatch-fancy-pypi-readme>=25.1",
   "hatch-vcs>=0.5",
   "hatchling>=1.32.4",
-  "python-sbom[hatch]>=0.1.2",
+  "python-sbom>=0.6",
+  "python-sbom-backend>=0.1",
   "setuptools>=80",
 ]
 lint = [
@@ -144,7 +146,6 @@ metadata.hooks.fancy-pypi-readme.substitutions = [
   { pattern = '\]\((?!https?://|#)(?P<path>[^)]+)\)', replacement = '](https://github.com/tox-dev/sphinx-autodoc-typehints/blob/main/\g<path>)' },
 ]
 build.hooks.vcs.version-file = "src/sphinx_autodoc_typehints/version.py"
-build.hooks.python-sbom = {}
 
 [tool.uv]
 dependency-groups.docs = { requires-python = ">=3.15" }
@@ -339,6 +340,10 @@ mode = "universal"
 base-group = "project-runtime"
 default-groups = []
 uploaded-prior-to = "P7D"
+# expires 2026-12-29
+packages.python-sbom.uploaded-prior-to = 2026-12-14T23:04:06Z
+# expires 2026-12-29
+packages.python-sbom-backend.uploaded-prior-to = 2026-12-14T23:46:04Z
 # expires 2026-12-29
 packages.release-creator.uploaded-prior-to = 2026-12-14T03:33:00Z
 decision-order = "stable"
