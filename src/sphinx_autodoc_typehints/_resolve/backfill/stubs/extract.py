@@ -77,10 +77,16 @@ def _find_ast_nodes(body: list[stmt], parts: list[str]) -> list[stmt]:
 
 def find_ast_node(body: list[stmt], parts: list[str]) -> stmt | None:
     """Return the first statement `parts` names in `body`, following classes inward, `None` when none does."""
-    return next(iter(_find_ast_nodes(body, parts)), None)
+    return next(iter(find_ast_nodes(body, parts)), None)
+
+
+def find_ast_nodes(body: list[stmt], parts: list[str]) -> list[stmt]:
+    """Return every statement `parts` names in `body`, following classes inward."""
+    return _find_ast_nodes(body, parts)
 
 
 __all__ = [
     "find_ast_node",
+    "find_ast_nodes",
     "stub_annotations",
 ]

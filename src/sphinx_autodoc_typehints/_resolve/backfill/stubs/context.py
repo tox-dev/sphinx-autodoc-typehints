@@ -22,7 +22,7 @@ from sphinx_autodoc_typehints._types import (  # simplint: ignore[private-import
     frozendict,
 )
 
-from .extract import find_ast_node
+from .extract import find_ast_nodes
 from .find import find_stub_owner, import_module_or_none, parse_stub_ast, resolve_import_from, stub_owner_package
 
 if TYPE_CHECKING:
@@ -70,15 +70,16 @@ def stub_context(
     namespace.update(resolved)
     parts = str(getattr(obj, "__qualname__", "")).split(".")
     for depth in range(1, len(parts) + 1):
-        if isinstance(
-            node := find_ast_node(tree.body, parts[:depth]), ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
-        ):
-            # typeshed types the list by the base class, which lacks the name all three subclasses have
-            namespace.update({
-                param.name: _FACTORIES[type(param)](param.name)
-                for param in node.type_params
-                if isinstance(param, ast.TypeVar | ast.ParamSpec | ast.TypeVarTuple)
-            })
+        # Overloads share a qualname and `stub_annotations` unions every variant, so bind every variant's type
+        # parameters, not just the first variant's.
+        for node in find_ast_nodes(tree.body, parts[:depth]):
+            if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+                # typeshed types the list by the base class, which lacks the name all three subclasses have
+                namespace.update({
+                    param.name: _FACTORIES[type(param)](param.name)
+                    for param in node.type_params
+                    if isinstance(param, ast.TypeVar | ast.ParamSpec | ast.TypeVarTuple)
+                })
     type_alias_names: set[str] = set()
     for node in tree.body:
         if (

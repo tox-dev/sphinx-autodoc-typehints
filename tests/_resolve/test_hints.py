@@ -500,6 +500,25 @@ def test_get_all_type_hints_reads_a_stub_type_parameter_again(make_stubbed_modul
     ] * 2
 
 
+def test_get_all_type_hints_reads_the_type_parameters_of_every_overload(
+    make_stubbed_module: MakeStubbedModule,
+    logged_warnings: Callable[[], list[tuple[str, ...]]],
+) -> None:
+    module = make_stubbed_module(
+        "def pick(suffix=None): return suffix",
+        dedent("""\
+            from typing import overload
+
+            @overload
+            def pick(suffix: None = None) -> str: ...
+            @overload
+            def pick[AnyStr: (bytes, str)](suffix: AnyStr) -> AnyStr: ...
+        """),
+    )
+    hints = {name: str(hint) for name, hint in get_all_type_hints([], module.pick, "mod.pick", {}).items()}
+    assert (hints, logged_warnings()) == ({"suffix": "None | ~AnyStr", "return": "str | ~AnyStr"}, [])
+
+
 # the stub imports `Decimal` where the runtime module does not, so only its namespace resolves the name
 _BACKFILLED: Final[list[ParameterSet]] = [
     param("def load(path): ...", "from decimal import Decimal\ndef load(path: Decimal) -> None: ...", id="stub"),
