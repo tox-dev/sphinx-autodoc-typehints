@@ -8,8 +8,8 @@ from __future__ import annotations
 
 __lazy_modules__ = [
     "docutils",
-    "sphinx.domains.python",
     "pathlib",
+    "sphinx.domains.python",
     f"{__spec__.parent}._config",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
     f"{__spec__.parent}._docstring",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
     f"{__spec__.parent}._patches",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
@@ -115,8 +115,7 @@ class _TypeIndexedPythonDomain(PythonDomain):
     @override
     def merge_domaindata(self, docnames: AbstractSet[str], otherdata: dict[str, object]) -> None:
         super().merge_domaindata(docnames, otherdata)
-        objects = cast("dict[str, ObjectEntry]", otherdata["objects"])
-        for name, entry in objects.items():
+        for name, entry in cast("dict[str, ObjectEntry]", otherdata["objects"]).items():
             if entry.docname in docnames:
                 self._refresh_type_entry(name)
 

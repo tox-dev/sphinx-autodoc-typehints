@@ -41,20 +41,6 @@ class _TypeIndexedPythonDomain(Protocol):  # simplint: ignore[missing-from-all] 
     type_alias_entries: Mapping[str, Mapping[str, str]]
 
 
-def _documented_type_aliases(
-    python_domain: _TypeIndexedPythonDomain,
-    scopes: set[str],
-    module_prefix: str,
-    guarded: Mapping[str, object],
-) -> dict[str, MyTypeAliasForwardRef]:
-    return {
-        short_name: MyTypeAliasForwardRef(short_name, crossref=True)
-        for scope in scopes
-        for short_name, qualified_name in python_domain.type_alias_entries.get(scope, {}).items()
-        if qualified_name in alias_lookup_names(module_prefix, short_name, guarded=guarded)
-    }
-
-
 def type_alias_namespace(
     type_aliases: Mapping[str, str], obj: Documented, module_prefix: str, env: BuildEnvironment | None
 ) -> tuple[dict[str, MyTypeAliasForwardRef], dict[str, WrittenTypeAlias]]:
@@ -100,6 +86,20 @@ def type_alias_namespace(
         ):
             written_as[name] = alias
     return localns, written_as
+
+
+def _documented_type_aliases(
+    python_domain: _TypeIndexedPythonDomain,
+    scopes: set[str],
+    module_prefix: str,
+    guarded: Mapping[str, object],
+) -> dict[str, MyTypeAliasForwardRef]:
+    return {
+        short_name: MyTypeAliasForwardRef(short_name, crossref=True)
+        for scope in scopes
+        for short_name, qualified_name in python_domain.type_alias_entries.get(scope, {}).items()
+        if qualified_name in alias_lookup_names(module_prefix, short_name, guarded=guarded)
+    }
 
 
 def written_type_alias(written: str, value: Hint, namespace: Mapping[str, Documented]) -> WrittenTypeAlias | None:
