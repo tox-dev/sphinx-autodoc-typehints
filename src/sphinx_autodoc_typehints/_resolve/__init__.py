@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from .._types import Hint as Hint  # simplint: ignore[private-import-path]  # root API stays unchanged
     from .._types import TypeParam as TypeParam  # simplint: ignore[private-import-path]  # root API stays unchanged
 
-from .aliases import type_alias_namespace, written_type_alias
+from .aliases import IndexedPythonDomain, type_alias_namespace, written_type_alias
 from .attributes import get_body_annotations, get_instance_var_annotations
 from .backfill import stub_path
 from .evaluate import resolve_string_annotations
@@ -42,6 +42,7 @@ __all__ = [
     "OPEN",
     "OVERLOADS",
     "TYPE_PARAM_KINDS",
+    "IndexedPythonDomain",
     "annotation_globals",
     "bound_type_args",
     "declared_type_params",
