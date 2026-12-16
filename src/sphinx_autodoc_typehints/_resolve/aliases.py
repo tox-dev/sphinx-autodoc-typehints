@@ -15,7 +15,7 @@ __lazy_modules__ = [
     f"{__spec__.parent}.source",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
 ]
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, cast
 
 from .._objects import (  # simplint: ignore[private-import-path]  # init cycle
     alias_lookup_names,
@@ -37,6 +37,24 @@ if TYPE_CHECKING:
     from . import Documented, Hint
 
 
+class _TypeIndexedPythonDomain(Protocol):  # simplint: ignore[missing-from-all]  # module-local type
+    type_alias_entries: Mapping[str, Mapping[str, str]]
+
+
+def _documented_type_aliases(
+    python_domain: _TypeIndexedPythonDomain,
+    scopes: set[str],
+    module_prefix: str,
+    guarded: Mapping[str, object],
+) -> dict[str, MyTypeAliasForwardRef]:
+    return {
+        short_name: MyTypeAliasForwardRef(short_name, crossref=True)
+        for scope in scopes
+        for short_name, qualified_name in python_domain.type_alias_entries.get(scope, {}).items()
+        if qualified_name in alias_lookup_names(module_prefix, short_name, guarded=guarded)
+    }
+
+
 def type_alias_namespace(
     type_aliases: Mapping[str, str], obj: Documented, module_prefix: str, env: BuildEnvironment | None
 ) -> tuple[dict[str, MyTypeAliasForwardRef], dict[str, WrittenTypeAlias]]:
@@ -50,16 +68,11 @@ def type_alias_namespace(
         return localns, {}
     resolve_type_guarded_imports(env.config.autodoc_mock_imports, obj)
     guarded = guarded_names(obj)
+    python_domain = cast("_TypeIndexedPythonDomain", env.domains.python_domain)
     py_objects = env.domains.python_domain.objects
-    scopes = set(enclosing_scopes(module_prefix))
-    for qualified_name, entry in py_objects.items():
-        scope, _, short_name = qualified_name.rpartition(".")
-        if (
-            entry.objtype == "type"
-            and scope in scopes
-            and qualified_name in alias_lookup_names(module_prefix, short_name, guarded=guarded)
-        ):
-            localns[short_name] = MyTypeAliasForwardRef(short_name, crossref=True)
+    localns.update(
+        _documented_type_aliases(python_domain, set(enclosing_scopes(module_prefix)), module_prefix, guarded)
+    )
     # under PEP 649 the annotations run on first access and may fail, naming what only a TYPE_CHECKING block binds or
     # subscripting a class that is not generic
     try:

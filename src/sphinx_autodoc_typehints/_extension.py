@@ -8,6 +8,7 @@ from __future__ import annotations
 
 __lazy_modules__ = [
     "docutils",
+    "sphinx.domains.python",
     "pathlib",
     f"{__spec__.parent}._config",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
     f"{__spec__.parent}._docstring",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
@@ -19,9 +20,10 @@ __lazy_modules__ = [
 ]
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast, override
 
 from docutils import nodes
+from sphinx.domains.python import ObjectEntry, PythonDomain
 
 from ._config import (
     OPTIONS,
@@ -73,9 +75,73 @@ from ._signature import (
 from .version import __version__
 
 if TYPE_CHECKING:
+    from collections.abc import Set as AbstractSet
+
     from docutils.nodes import Node
     from docutils.parsers.rst import states
     from sphinx.application import Sphinx
+    from sphinx.environment import BuildEnvironment
+
+
+class _TypeIndexedPythonDomain(PythonDomain):
+    """Python domain that indexes `type` entries by scope for alias lookups."""
+
+    def __init__(self, env: BuildEnvironment) -> None:
+        super().__init__(env)
+        self.type_alias_entries: dict[str, dict[str, str]] = {}
+        self._type_entries: dict[str, tuple[str, str, str]] = {}
+        self._type_entries_by_doc: dict[str, set[str]] = {}
+        for name in self.objects:
+            self._refresh_type_entry(name)
+
+    @override
+    def note_object(
+        self,
+        name: str,
+        objtype: str,
+        node_id: str,
+        aliased: bool = False,
+        location: object | None = None,
+    ) -> None:
+        super().note_object(name, objtype, node_id, aliased, location)
+        self._refresh_type_entry(name)
+
+    @override
+    def clear_doc(self, docname: str) -> None:
+        for name in tuple(self._type_entries_by_doc.get(docname, ())):
+            self._remove_type_entry(name)
+        super().clear_doc(docname)
+
+    @override
+    def merge_domaindata(self, docnames: AbstractSet[str], otherdata: dict[str, object]) -> None:
+        super().merge_domaindata(docnames, otherdata)
+        objects = cast("dict[str, ObjectEntry]", otherdata["objects"])
+        for name, entry in objects.items():
+            if entry.docname in docnames:
+                self._refresh_type_entry(name)
+
+    def _refresh_type_entry(self, name: str) -> None:
+        self._remove_type_entry(name)
+        entry = self.objects.get(name)
+        if entry is None or entry.objtype != "type":
+            return
+        scope, _, short_name = name.rpartition(".")
+        self.type_alias_entries.setdefault(scope, {})[short_name] = name
+        self._type_entries[name] = (scope, short_name, entry.docname)
+        self._type_entries_by_doc.setdefault(entry.docname, set()).add(name)
+
+    def _remove_type_entry(self, name: str) -> None:
+        if (record := self._type_entries.pop(name, None)) is None:
+            return
+        scope, short_name, docname = record
+        scope_entries = self.type_alias_entries[scope]
+        del scope_entries[short_name]
+        if not scope_entries:
+            del self.type_alias_entries[scope]
+        doc_entries = self._type_entries_by_doc[docname]
+        doc_entries.remove(name)
+        if not doc_entries:
+            del self._type_entries_by_doc[docname]
 
 
 def setup(app: Sphinx) -> dict[str, bool | int | str]:
@@ -86,6 +152,7 @@ def setup(app: Sphinx) -> dict[str, bool | int | str]:
     :returns: the metadata Sphinx reads, marking the extension safe to read and write in parallel
     """
     app.setup_extension("sphinx.ext.autodoc")
+    app.add_domain(_TypeIndexedPythonDomain, override=True)
     for option in OPTIONS:
         app.add_config_value(option.name, option.default, option.rebuild, option.types)
     app.add_role("sphinx_autodoc_typehints_type", _sphinx_autodoc_typehints_type_role)

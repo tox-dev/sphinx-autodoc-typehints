@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from operator import attrgetter
 from textwrap import dedent
-from typing import TYPE_CHECKING, Final, Protocol
+from typing import TYPE_CHECKING, Final, NoReturn, Protocol
 
-from pytest import MarkDecorator, fixture, mark, param
+from pytest import MarkDecorator, MonkeyPatch, fixture, mark, param
+from sphinx.domains.python import ObjectEntry
 
 from sphinx_autodoc_typehints._refs import WrittenTypeAlias
 from sphinx_autodoc_typehints._resolve.aliases import (
@@ -177,6 +178,45 @@ def test_type_alias_namespace_of_annotations_that_raise(documented_types: _Docum
         {"MyType": {"name": "MyType", "configured": False, "crossref": True}},
         {},
     )
+
+
+def test_type_alias_namespace_follows_removed_types(documented_types: _DocumentTypes) -> None:
+    env = documented_types("mymod.Kept", "mymod.Removed")
+    domain = env.domains.python_domain
+    domain.clear_doc(domain.objects["mymod.Removed"].docname)
+    deferred, _ = type_alias_namespace({}, len, "mymod", env)
+    assert deferred == {}
+
+
+def test_type_alias_namespace_follows_merged_types(documented_types: _DocumentTypes) -> None:
+    env = documented_types()
+    domain = env.domains.python_domain
+    domain.merge_domaindata(
+        {"merged"}, {"objects": {"mymod.Merged": ObjectEntry("merged", "Merged", "type", False)}, "modules": {}}
+    )
+    deferred, _ = type_alias_namespace({}, len, "mymod", env)
+    assert {name: ref.__dict__ for name, ref in deferred.items()} == {
+        "Merged": {"name": "Merged", "configured": False, "crossref": True}
+    }
+
+
+def test_type_alias_namespace_reads_types_from_index(
+    documented_types: _DocumentTypes, monkeypatch: MonkeyPatch
+) -> None:
+    env = documented_types("mymod.MyAlias")
+    domain = env.domains.python_domain
+
+    class UnscannableObjects:
+        @staticmethod
+        def items() -> NoReturn:
+            msg = "type_alias_namespace scanned every Python domain object"
+            raise AssertionError(msg)
+
+    monkeypatch.setitem(domain.data, "objects", UnscannableObjects())
+    deferred, _ = type_alias_namespace({}, len, "mymod", env)
+    assert {name: ref.__dict__ for name, ref in deferred.items()} == {
+        "MyAlias": {"name": "MyAlias", "configured": False, "crossref": True}
+    }
 
 
 def test_written_type_alias_names_the_alias() -> None:
