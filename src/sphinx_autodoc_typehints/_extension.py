@@ -9,6 +9,7 @@ from __future__ import annotations
 __lazy_modules__ = [
     "docutils",
     "pathlib",
+    "sphinx.domains.python",
     f"{__spec__.parent}._config",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
     f"{__spec__.parent}._docstring",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
     f"{__spec__.parent}._patches",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from docutils import nodes
+from sphinx.domains.python import PythonDomain
 
 from ._config import (
     OPTIONS,
@@ -63,7 +65,7 @@ from ._render import (
     unescape,
     value_role,
 )
-from ._resolve import forget_reads
+from ._resolve import IndexedPythonDomain, forget_reads
 from ._signature import (
     add_type_params,
     process_bases,
@@ -76,6 +78,7 @@ if TYPE_CHECKING:
     from docutils.nodes import Node
     from docutils.parsers.rst import states
     from sphinx.application import Sphinx
+    from sphinx.config import Config
 
 
 def setup(app: Sphinx) -> dict[str, bool | int | str]:
@@ -98,6 +101,7 @@ def setup(app: Sphinx) -> dict[str, bool | int | str]:
     app.add_directive(DEPRECATED_DIRECTIVE, DeprecatedDirective)
     app.add_post_transform(DeferAliasChoice)
     app.add_env_collector(AliasChoiceCollector)
+    app.connect("config-inited", _index_python_domain)
     app.connect("config-inited", cache_fixup_module_name)
     app.connect("config-inited", cache_formatter)
     app.connect("config-inited", cache_annotated_description)
@@ -148,6 +152,11 @@ def _sphinx_autodoc_typehints_type_role(
     # a type is inline text, a block parse would turn one such as `- item` into a list
     children, messages = inliner.parse(unescape(text), lineno, inliner, inliner.parent)
     return [nodes.inline(text, "", *children, classes=["sphinx_autodoc_typehints-type"])], messages
+
+
+def _index_python_domain(app: Sphinx, _config: Config) -> None:
+    if app.registry.domains["py"] is PythonDomain:
+        app.add_domain(IndexedPythonDomain, override=True)
 
 
 __all__ = [

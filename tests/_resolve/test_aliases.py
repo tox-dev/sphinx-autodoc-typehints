@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from collections import UserDict
 from operator import attrgetter
 from textwrap import dedent
-from typing import TYPE_CHECKING, Final, Protocol
+from typing import TYPE_CHECKING, Final, Protocol, override
 
-from pytest import MarkDecorator, fixture, mark, param
+from pytest import MarkDecorator, MonkeyPatch, fixture, mark, param
+from sphinx.domains.python import ObjectEntry
 
 from sphinx_autodoc_typehints._refs import WrittenTypeAlias
 from sphinx_autodoc_typehints._resolve.aliases import (
@@ -13,10 +15,11 @@ from sphinx_autodoc_typehints._resolve.aliases import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, ItemsView
+    from pathlib import Path
     from types import ModuleType
 
-    from conftest import BuildText
+    from conftest import BuildText, MakeApp, MakeModule
     from sphinx.config import Config
     from sphinx.environment import BuildEnvironment
     from sphinx.testing.util import SphinxTestApp
@@ -176,6 +179,99 @@ def test_type_alias_namespace_of_annotations_that_raise(documented_types: _Docum
     assert ({name: ref.__dict__ for name, ref in deferred.items()}, written) == (
         {"MyType": {"name": "MyType", "configured": False, "crossref": True}},
         {},
+    )
+
+
+@mark.parametrize(
+    "extensions",
+    [
+        param(["custom_domain", "sphinx_autodoc_typehints"], id="custom-first"),
+        param(["sphinx_autodoc_typehints", "custom_domain"], id="custom-last"),
+    ],
+)
+def test_type_alias_namespace_with_a_custom_domain(
+    make_app: MakeApp, make_module: MakeModule, tmp_path: Path, extensions: list[str]
+) -> None:
+    custom = make_module(
+        "custom_domain",
+        dedent("""\
+            from sphinx.domains.python import PythonDomain
+
+            class CustomDomain(PythonDomain):
+                pass
+
+            def setup(app):
+                app.add_domain(CustomDomain, override=True)
+            """),
+    )
+    (tmp_path / "conf.py").touch()
+    (tmp_path / "index.rst").write_text(
+        ".. py:type:: mymod.MyAlias\n\n.. py:type:: elsewhere.Other\n\n.. py:class:: mymod.Class\n"
+    )
+    app = make_app("text", srcdir=tmp_path, confoverrides={"extensions": extensions})
+    app.build()
+    assert type(app.env.domains.python_domain) is custom.CustomDomain
+    deferred, _ = type_alias_namespace({}, len, "mymod", app.env)
+    assert {name: ref.__dict__ for name, ref in deferred.items()} == {"MyAlias": _crossref("MyAlias")}
+
+
+def test_type_alias_namespace_reads_cached_domain_data(make_app: MakeApp, tmp_path: Path) -> None:
+    (tmp_path / "conf.py").touch()
+    (tmp_path / "index.rst").write_text(".. py:type:: mymod.MyAlias\n")
+    options = {"extensions": ["sphinx_autodoc_typehints"]}
+    make_app("text", srcdir=tmp_path, confoverrides=options).build()
+    deferred, _ = type_alias_namespace({}, len, "mymod", make_app("text", srcdir=tmp_path, confoverrides=options).env)
+    assert {name: ref.__dict__ for name, ref in deferred.items()} == {"MyAlias": _crossref("MyAlias")}
+
+
+def test_type_alias_namespace_follows_removed_types(documented_types: _DocumentTypes) -> None:
+    env = documented_types("mymod.Removed", "mymod.Inner.AlsoRemoved")
+    domain = env.domains.python_domain
+    domain.merge_domaindata(
+        {"kept"}, {"objects": {"mymod.Kept": ObjectEntry("kept", "Kept", "type", False)}, "modules": {}}
+    )
+    domain.clear_doc(domain.objects["mymod.Removed"].docname)
+    deferred, _ = type_alias_namespace({}, len, "mymod.Inner", env)
+    assert {name: ref.__dict__ for name, ref in deferred.items()} == {"Kept": _crossref("Kept")}
+
+
+def test_type_alias_namespace_follows_merged_types(documented_types: _DocumentTypes) -> None:
+    env = documented_types("mymod.Replaced")
+    env.domains.python_domain.merge_domaindata(
+        {"merged"},
+        {
+            "objects": {
+                "mymod.Merged": ObjectEntry("merged", "Merged", "type", False),
+                "mymod.Ignored": ObjectEntry("ignored", "Ignored", "type", False),
+                "mymod.Replaced": ObjectEntry("merged", "Replaced", "class", False),
+            },
+            "modules": {},
+        },
+    )
+    deferred, _ = type_alias_namespace({}, len, "mymod", env)
+    assert {name: ref.__dict__ for name, ref in deferred.items()} == {"Merged": _crossref("Merged")}
+
+
+def test_type_alias_namespace_reads_types_from_index(
+    documented_types: _DocumentTypes, monkeypatch: MonkeyPatch
+) -> None:
+    class CountedObjects(UserDict[str, ObjectEntry]):
+        scans = 0
+
+        @override
+        def items(self) -> ItemsView[str, ObjectEntry]:
+            self.scans += 1
+            return super().items()
+
+    env = documented_types("mymod.MyAlias")
+    domain = env.domains.python_domain
+    objects = CountedObjects(domain.objects)
+    assert objects.items() == domain.objects.items()
+    monkeypatch.setitem(domain.data, "objects", objects)
+    deferred, _ = type_alias_namespace({}, len, "mymod", env)
+    assert ({name: ref.__dict__ for name, ref in deferred.items()}, objects.scans) == (
+        {"MyAlias": _crossref("MyAlias")},
+        1,
     )
 
 
