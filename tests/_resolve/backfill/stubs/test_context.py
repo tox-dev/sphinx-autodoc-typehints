@@ -243,25 +243,6 @@ def test_stub_context_binds_the_type_parameters_of_a_method_and_its_class(
     ]
 
 
-def test_stub_context_binds_the_type_parameters_of_every_overload(
-    make_stubbed_module: MakeStubbedModule,
-) -> None:
-    module = make_stubbed_module(
-        "def func(value): return value",
-        dedent("""\
-            from typing import overload
-
-            @overload
-            def func(value: None = None) -> str: ...
-            @overload
-            def func[AnyStr: (bytes, str)](value: AnyStr) -> AnyStr: ...
-        """),
-    )
-    namespace, _, _ = stub_context(module.func)
-    parameter = namespace["AnyStr"]
-    assert (type(parameter), getattr(parameter, "__name__", None)) == (TypeVar, "AnyStr")
-
-
 @mark.parametrize(
     ("stub_import", "bound", "module_name"),
     [

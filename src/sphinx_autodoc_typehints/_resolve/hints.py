@@ -8,7 +8,10 @@ from __future__ import annotations
 
 __lazy_modules__ = [
     "ast",
+    "functools",
     "inspect",
+    "operator",
+    "sphinx_autodoc_typehints._resolve.source",
     "types",
     f"{__spec__.parent.rsplit('.', 1)[0]}._refs",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
     f"{__spec__.parent.rsplit('.', 1)[0]}._warnings",  # ty: ignore[unresolved-attribute]  # imported modules have a spec
@@ -25,13 +28,15 @@ __lazy_modules__ = [
 ]
 
 from ast import AnnAssign, ClassDef, FunctionDef, If, Name, stmt, unparse
+from functools import reduce
 from inspect import get_annotations, getmodule, isclass, isroutine
-from types import GetSetDescriptorType, MemberDescriptorType, ModuleType
-from typing import TYPE_CHECKING, NewType, ParamSpec, TypeVar, TypeVarTuple, get_origin
+from operator import or_
+from types import GenericAlias, GetSetDescriptorType, MemberDescriptorType, ModuleType, UnionType
+from typing import TYPE_CHECKING, NewType, ParamSpec, TypeVar, TypeVarTuple, Union, get_origin
 
 from .._refs import is_type_alias  # simplint: ignore[private-import-path]  # init cycle
 from .._warnings import warn  # simplint: ignore[private-import-path]  # init cycle
-from .backfill.stubs.context import stub_context
+from .backfill.stubs.context import stub_context, type_parameters
 from .backfill.stubs.extract import find_ast_node, stub_annotations
 from .backfill.stubs.find import parse_stub_ast, stub_path
 from .backfill.type_comments import backfill_type_hints
@@ -41,11 +46,13 @@ from .generics import type_params_of
 from .guards.overlay import SHADOWED_BY_GUARD, annotation_globals, guarded_names
 from .guards.parse import guard_binds
 from .guards.run import guard_bound, resolve_type_guarded_imports
+from .source import function_annotations
 
 if TYPE_CHECKING:
+    from ast import AsyncFunctionDef
     from collections.abc import Callable, Mapping, Sequence
 
-    from . import Documented, Hint
+    from . import Documented, Hint, TypeParam
 
 
 def get_all_type_hints(
@@ -76,16 +83,22 @@ def get_all_type_hints(
         and (result := stub_annotations(stub_obj, name))
         else ({}, {}, "")
     )
+
+    def resolve(hints: dict[str, str], namespace: dict[str, Documented]) -> dict[str, Hint]:
+        try:
+            runtime = obj.__annotations__
+            obj.__annotations__ = hints
+        except (AttributeError, TypeError):
+            return resolve_string_annotations(obj, hints, namespace, owner_module)
+        try:
+            return resolve_annotations(autodoc_mock_imports, obj, name, namespace)
+        finally:
+            obj.__annotations__ = runtime
+
     combined_localns = {**stub_localns, **localns, **crossrefs}
-    try:
-        runtime = obj.__annotations__
-        obj.__annotations__ = result
-    except (AttributeError, TypeError):
-        return resolve_string_annotations(obj, result, combined_localns, owner_module)
-    try:
-        return resolve_annotations(autodoc_mock_imports, obj, name, combined_localns)
-    finally:
-        obj.__annotations__ = runtime
+    if not isinstance(result, list):
+        return resolve(result, combined_localns)
+    return _resolve_stub_overloads(result, combined_localns, resolve)
 
 
 def resolve_annotations(
@@ -168,6 +181,37 @@ def _enter_scopes(obj: Documented, parts: Sequence[str], result: dict[str, Docum
             result[part] = current
         result.update({param.__name__: param for param in type_params_of(current, legacy=False)})
     return current
+
+
+def _resolve_stub_overloads(
+    variants: list[FunctionDef | AsyncFunctionDef],
+    localns: dict[str, Documented],
+    resolve: Callable[[dict[str, str], dict[str, Documented]], dict[str, Hint]],
+) -> dict[str, Hint]:
+    annotations = [function_annotations(node) for node in variants]
+    shared = [key for key in annotations[0] if all(key in hints for hints in annotations)]
+    parameters: dict[tuple[str, type], TypeParam] = {}
+    resolved: list[dict[str, Hint]] = []
+    for node, hints in zip(variants, annotations, strict=True):
+        scope = localns.copy()
+        for key, parameter in type_parameters(node).items():
+            # Reusing the same parameter keeps repeated declarations from rendering as T | T.
+            scope[key] = parameters.setdefault((key, type(parameter)), parameter)
+        resolved.append(resolve({key: hints[key] for key in shared}, scope))
+    merged: dict[str, Hint] = {}
+    for key in shared:
+        if any(key not in hints for hints in resolved):
+            continue
+        members = tuple(hints[key] for hints in resolved)
+        if any(isinstance(member, str) for member in members):
+            merged[key] = " | ".join(dict.fromkeys(hints[key] for hints in annotations))
+        elif all(type(member) in {type, GenericAlias, UnionType} for member in members):
+            # Before Python 3.14 the renderer distinguishes X | Y from typing.Union[X, Y].
+            merged[key] = reduce(or_, members)
+        else:
+            # A mock can reject | and a metaclass can redefine it.
+            merged[key] = Union[*members]  # ty: ignore[invalid-type-form]  # https://github.com/astral-sh/ty/issues/727
+    return merged
 
 
 def get_descriptor_type_hint(obj: GetSetDescriptorType | MemberDescriptorType) -> Hint | None:

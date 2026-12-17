@@ -1,1 +1,1 @@
-Bind the PEP 695 type parameters of every `@overload` when reading annotations from a stub, so a later overload no longer reports a type parameter as an unresolvable forward reference.
+Resolve each stub overload’s type parameters in its own scope so later overloads no longer warn about undefined names.
