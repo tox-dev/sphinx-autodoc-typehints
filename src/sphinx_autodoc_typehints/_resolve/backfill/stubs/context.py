@@ -70,15 +70,8 @@ def stub_context(
     namespace.update(resolved)
     parts = str(getattr(obj, "__qualname__", "")).split(".")
     for depth in range(1, len(parts) + 1):
-        if isinstance(
-            node := find_ast_node(tree.body, parts[:depth]), ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
-        ):
-            # typeshed types the list by the base class, which lacks the name all three subclasses have
-            namespace.update({
-                param.name: _FACTORIES[type(param)](param.name)
-                for param in node.type_params
-                if isinstance(param, ast.TypeVar | ast.ParamSpec | ast.TypeVarTuple)
-            })
+        if node := find_ast_node(tree.body, parts[:depth]):
+            namespace.update(type_parameters(node))
     type_alias_names: set[str] = set()
     for node in tree.body:
         if (
@@ -170,6 +163,18 @@ def _resolve_stub_definitions(body: list[ast.stmt], namespace: dict[str, Documen
             _resolve_stub_definitions(node.orelse, namespace)
 
 
+def type_parameters(
+    node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef,
+) -> dict[str, TypeVar | ParamSpec | TypeVarTuple]:
+    # typeshed types the list by the base class, which lacks the name all three subclasses have
+    return {
+        param.name: _FACTORIES[type(param)](param.name)
+        for param in node.type_params
+        if isinstance(param, ast.TypeVar | ast.ParamSpec | ast.TypeVarTuple)
+    }
+
+
 __all__ = [
     "stub_context",
+    "type_parameters",
 ]

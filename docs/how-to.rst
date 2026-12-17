@@ -667,7 +667,8 @@ module for type checkers, and the extension reads it. Place one next to the ``.s
 - A function whose stub imports it from another stub, as ``attrs/__init__.pyi`` does with ``from attr import asdict as
   asdict``, takes its types from that stub.
 - The :func:`@overload <typing.overload>` variants of a stub combine into a union, unless the stub also gives the
-  implementation's signature.
+  implementation's signature. Each overload resolves its own :pep:`695` type parameters, so a name such as ``T``
+  can refer to an imported type in one overload and a type parameter in another.
 - The extension follows ``if sys.version_info`` and ``if sys.platform`` branches for the running interpreter.
 - A name only the stub defines, including a :data:`~typing.TypeAlias` or ``type`` alias, renders as a reference.
 - A module the stub imports that isn't installed, ``import numpy.typing as npt`` without numpy, gets mocked as

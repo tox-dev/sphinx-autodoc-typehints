@@ -7,6 +7,7 @@ from fractions import Fraction
 from operator import attrgetter
 from sys import version_info
 from textwrap import dedent
+from types import UnionType
 from typing import TYPE_CHECKING, Final, TypeAliasType, TypeVar, Union, get_args, get_origin, no_type_check
 
 from pytest import FixtureRequest, fixture, mark, param
@@ -498,6 +499,164 @@ def test_get_all_type_hints_reads_a_stub_type_parameter_again(make_stubbed_modul
     assert [{name: (type(hint), str(hint)) for name, hint in hints.items()} for hints in calls] == [
         {"value": (TypeVar, "~T"), "return": (TypeVar, "~T")}
     ] * 2
+
+
+@mark.parametrize(
+    ("parameter_name", "first", "other", "expected"),
+    [
+        param("AnyStr", "None", "str", (type(None), str), id="later-parameter"),
+        param("Imported", "Imported", "Imported", (Decimal, Decimal), id="shadowed-import"),
+    ],
+)
+def test_get_all_type_hints_scopes_stub_type_parameters_to_each_overload(
+    make_stubbed_module: MakeStubbedModule,
+    logged_warnings: Callable[[], list[tuple[str, ...]]],
+    parameter_name: str,
+    first: str,
+    other: str,
+    expected: tuple[type, type],
+) -> None:
+    module = make_stubbed_module(
+        "def pick(suffix=None): return suffix",
+        dedent(f"""\
+            from decimal import Decimal as Imported
+            from typing import overload
+
+            @overload
+            def pick(suffix: {first}) -> {other}: ...
+            @overload
+            def pick[{parameter_name}: (bytes, str)](suffix: {parameter_name}) -> {parameter_name}: ...
+        """),
+    )
+    hints = get_all_type_hints([], module.pick, "mod.pick", {})
+    parameter = get_args(hints["suffix"])[1]
+    assert (type(parameter), parameter.__name__) == (TypeVar, parameter_name)
+    assert (get_args(hints["suffix"]), get_args(hints["return"]), logged_warnings()) == (
+        (expected[0], parameter),
+        (expected[1], parameter),
+        [],
+    )
+
+
+def test_get_all_type_hints_merges_repeated_stub_parameters(make_stubbed_module: MakeStubbedModule) -> None:
+    module = make_stubbed_module(
+        "def pick(value, other): return value",
+        dedent("""\
+            from typing import overload
+
+            @overload
+            def pick[T](value: list[T], other: int | str) -> T: ...
+            @overload
+            def pick[T](value: set[T], other: int | str) -> T: ...
+        """),
+    )
+    hints = get_all_type_hints([], module.pick, "mod.pick", {})
+    assert (str(hints["value"]), type(hints["return"]), str(hints["return"])) == ("list[~T] | set[~T]", TypeVar, "~T")
+    assert (type(hints["other"]), hints["other"]) == (UnionType, int | str)
+
+
+def test_get_all_type_hints_prefers_overload_type_parameter_to_runtime_class(
+    make_stubbed_module: MakeStubbedModule,
+) -> None:
+    module = make_stubbed_module(
+        "class Item:\n    def pick(self, value): return value",
+        dedent("""\
+            from typing import overload
+
+            class Item:
+                @overload
+                def pick[Item](self, value: list[Item]) -> Item: ...
+                @overload
+                def pick[Item](self, value: set[Item]) -> Item: ...
+        """),
+    )
+    hints = get_all_type_hints([], module.Item.pick, "mod.Item.pick", {})
+    assert (str(hints["value"]), type(hints["return"]), str(hints["return"])) == (
+        "list[~Item] | set[~Item]",
+        TypeVar,
+        "~Item",
+    )
+
+
+def test_get_all_type_hints_keeps_an_unresolved_stub_overload(make_stubbed_module: MakeStubbedModule) -> None:
+    module = make_stubbed_module(
+        "def pick(value): return value",
+        dedent("""\
+            from typing import overload
+
+            @overload
+            def pick(value: int) -> Missing: ...
+            @overload
+            def pick[T](value: list[T]) -> list[T]: ...
+        """),
+    )
+    assert get_all_type_hints([], module.pick, "mod.pick", {})["return"] == "Missing | list[T]"
+
+
+def test_get_all_type_hints_drops_recursive_stub_overloads(make_stubbed_module: MakeStubbedModule) -> None:
+    module = make_stubbed_module(
+        dedent("""\
+            class Recursive:
+                def __class_getitem__(cls, item):
+                    raise RecursionError
+
+            def pick(value): return value
+        """),
+        dedent("""\
+            from typing import overload
+
+            @overload
+            def pick(value: int) -> str: ...
+            @overload
+            def pick[T](value: T) -> Recursive[T]: ...
+        """),
+    )
+    assert get_all_type_hints([], module.pick, "mod.pick", {}) == {}
+
+
+def test_get_all_type_hints_unions_a_mocked_stub_import(make_stubbed_module: MakeStubbedModule) -> None:
+    module = make_stubbed_module(
+        "def pick(value, other): return value",
+        dedent("""\
+            import absent_generics as ag
+            from typing import overload
+
+            @overload
+            def pick[T](value: list[T], other: ag.Gen) -> T: ...
+            @overload
+            def pick(value: str, other: None) -> str: ...
+        """),
+    )
+    hint = get_all_type_hints([], module.pick, "mod.pick", {})["other"]
+    assert (get_origin(hint), [getattr(arg, "__display_name__", arg) for arg in get_args(hint)]) == (
+        Union,
+        ["absent_generics.Gen", type(None)],
+    )
+
+
+def test_get_all_type_hints_merges_stub_results_without_calling_a_metaclass(
+    make_stubbed_module: MakeStubbedModule,
+) -> None:
+    module = make_stubbed_module(
+        dedent("""\
+            class Meta(type):
+                def __or__(self, other):
+                    raise ValueError("not a valid flag")
+
+            class Shape(metaclass=Meta): ...
+
+            def pick(value): return value
+        """),
+        dedent("""\
+            from typing import overload
+
+            @overload
+            def pick[T](value: list[T]) -> Shape: ...
+            @overload
+            def pick(value: str) -> Shape: ...
+        """),
+    )
+    assert get_all_type_hints([], module.pick, "mod.pick", {})["return"] is module.Shape
 
 
 # the stub imports `Decimal` where the runtime module does not, so only its namespace resolves the name
