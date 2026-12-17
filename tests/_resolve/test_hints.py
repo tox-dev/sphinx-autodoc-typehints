@@ -555,6 +555,29 @@ def test_get_all_type_hints_merges_repeated_stub_parameters(make_stubbed_module:
     assert (type(hints["other"]), hints["other"]) == (UnionType, int | str)
 
 
+def test_get_all_type_hints_prefers_overload_type_parameter_to_runtime_class(
+    make_stubbed_module: MakeStubbedModule,
+) -> None:
+    module = make_stubbed_module(
+        "class Item:\n    def pick(self, value): return value",
+        dedent("""\
+            from typing import overload
+
+            class Item:
+                @overload
+                def pick[Item](self, value: list[Item]) -> Item: ...
+                @overload
+                def pick[Item](self, value: set[Item]) -> Item: ...
+        """),
+    )
+    hints = get_all_type_hints([], module.Item.pick, "mod.Item.pick", {})
+    assert (str(hints["value"]), type(hints["return"]), str(hints["return"])) == (
+        "list[~Item] | set[~Item]",
+        TypeVar,
+        "~Item",
+    )
+
+
 def test_get_all_type_hints_keeps_an_unresolved_stub_overload(make_stubbed_module: MakeStubbedModule) -> None:
     module = make_stubbed_module(
         "def pick(value): return value",

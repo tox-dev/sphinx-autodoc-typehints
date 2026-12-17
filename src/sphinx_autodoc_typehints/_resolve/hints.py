@@ -84,30 +84,38 @@ def get_all_type_hints(
         else ({}, {}, "")
     )
 
-    def resolve(hints: dict[str, str], namespace: dict[str, Documented]) -> dict[str, Hint]:
+    def resolve(hints: dict[str, str], overload_parameters: dict[str, TypeParam]) -> dict[str, Hint]:
         try:
             runtime = obj.__annotations__
             obj.__annotations__ = hints
         except (AttributeError, TypeError):
-            return resolve_string_annotations(obj, hints, namespace, owner_module)
+            return resolve_string_annotations(obj, hints, combined_localns | overload_parameters, owner_module)
         try:
-            return resolve_annotations(autodoc_mock_imports, obj, name, namespace)
+            return resolve_annotations(
+                autodoc_mock_imports, obj, name, combined_localns, overload_parameters=overload_parameters
+            )
         finally:
             obj.__annotations__ = runtime
 
     combined_localns = {**stub_localns, **localns, **crossrefs}
     if not isinstance(result, list):
-        return resolve(result, combined_localns)
-    return _resolve_stub_overloads(result, combined_localns, resolve)
+        return resolve(result, {})
+    return _resolve_stub_overloads(result, resolve)
 
 
 def resolve_annotations(
-    autodoc_mock_imports: list[str], obj: Documented, name: str, localns: Mapping[str, Documented]
+    autodoc_mock_imports: list[str],
+    obj: Documented,
+    name: str,
+    localns: Mapping[str, Documented],
+    *,
+    overload_parameters: Mapping[str, TypeParam] | None = None,
 ) -> dict[str, Hint]:
     """Resolve the annotations `obj` itself carries, without backfilling it from a stub or type comments."""
     resolve_type_guarded_imports(autodoc_mock_imports, obj)
     # a class reads the guard of the module defining each of its bases in that base's globals, not in shared locals
     scope = {**({} if isclass(obj) else guarded_names(obj)), **_build_localns(obj, localns)}
+    scope.update(overload_parameters or {})
     try:
         if getattr(obj, "__no_type_check__", False):
             # typing.get_type_hints returns {} for a @typing.no_type_check target, while inspect.get_annotations still
@@ -127,7 +135,9 @@ def resolve_annotations(
         ):
             if module.__name__ not in SHADOWED_BY_GUARD:
                 with guard_bound(autodoc_mock_imports, module):
-                    return resolve_annotations(autodoc_mock_imports, obj, name, localns)
+                    return resolve_annotations(
+                        autodoc_mock_imports, obj, name, localns, overload_parameters=overload_parameters
+                    )
         elif isinstance(exc, NameError | AttributeError | SyntaxError):
             warn(
                 "forward_reference",
@@ -185,19 +195,18 @@ def _enter_scopes(obj: Documented, parts: Sequence[str], result: dict[str, Docum
 
 def _resolve_stub_overloads(
     variants: list[FunctionDef | AsyncFunctionDef],
-    localns: dict[str, Documented],
-    resolve: Callable[[dict[str, str], dict[str, Documented]], dict[str, Hint]],
+    resolve: Callable[[dict[str, str], dict[str, TypeParam]], dict[str, Hint]],
 ) -> dict[str, Hint]:
     annotations = [function_annotations(node) for node in variants]
     shared = [key for key in annotations[0] if all(key in hints for hints in annotations)]
     parameters: dict[tuple[str, type], TypeParam] = {}
     resolved: list[dict[str, Hint]] = []
     for node, hints in zip(variants, annotations, strict=True):
-        scope = localns.copy()
+        overload_parameters: dict[str, TypeParam] = {}
         for key, parameter in type_parameters(node).items():
             # Reusing the same parameter keeps repeated declarations from rendering as T | T.
-            scope[key] = parameters.setdefault((key, type(parameter)), parameter)
-        resolved.append(resolve({key: hints[key] for key in shared}, scope))
+            overload_parameters[key] = parameters.setdefault((key, type(parameter)), parameter)
+        resolved.append(resolve({key: hints[key] for key in shared}, overload_parameters))
     merged: dict[str, Hint] = {}
     for key in shared:
         if any(key not in hints for hints in resolved):
