@@ -103,7 +103,7 @@ TypingTupleEmptyStar = typing_extensions.TypeAliasType(  # PEP 696 default on 3.
 )
 if version_info >= (3, 13):  # pragma: >=3.13 cover
     _rec_def_ns: dict[str, TypeAliasType | str] = {"__name__": __name__}
-    exec(  # ruff:ignore[exec-builtin]  # PEP 696 syntax requires Python 3.13+
+    exec(  # ruff:ignore[exec]  # PEP 696 syntax requires Python 3.13+
         dedent("""\
             type RecDef[Element = RecDef[()]] = tuple[Element, int]
             type Tree[Element = Tree[int]] = tuple[Element, str]
@@ -298,7 +298,7 @@ def test_custom_formatter_keeps_alias_lazy(config: Config) -> None:
 
 def test_alias_name_reference_without_a_module(config: Config) -> None:
     namespace: dict[str, TypeAliasType] = {}
-    exec("type Loose = int", namespace)  # ruff:ignore[exec-builtin]  # only code run outside a module lacks one
+    exec("type Loose = int", namespace)  # ruff:ignore[exec]  # only code run outside a module lacks one
     assert alias_name_reference(namespace["Loose"], config) == ":py:type:`~Loose`"
 
 

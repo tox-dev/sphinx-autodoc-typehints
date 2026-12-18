@@ -86,7 +86,7 @@ def process_signature(
     overloads = signature_overloads(app, what, obj, callee, options)
     try:
         annotates = bool(annotated.__annotations__)
-    except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
         # PEP 649 runs an annotation on access, where a name a TYPE_CHECKING block binds or a subscripted non-generic
         # class fails; __annotate__ still shows annotations exist, and sphinx_signature renders them as FORWARDREF
         annotates = getattr(annotated, "__annotate__", None) is not None

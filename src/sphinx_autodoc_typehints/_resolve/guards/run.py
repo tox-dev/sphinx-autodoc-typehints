@@ -100,7 +100,7 @@ def _execute_guarded_code(
             continue
         try:
             _run_guarded_import(autodoc_mock_imports, obj, statement, scope, deferred)
-        except Exception as exc:  # ruff:ignore[blind-except]  # a guarded statement may raise anything
+        except Exception as exc:  # ruff:ignore[catch-exception-or-base-exception]  # a guarded statement may raise anything
             if any(isinstance(node, Import | ImportFrom) for node in walk(statement)):
                 _warn_guarded_import(obj, exc)
             else:
@@ -139,7 +139,7 @@ def _run_guarded_import(
     while True:
         try:
             with mock(mocked):
-                exec(guarded_code, namespace)  # ruff:ignore[exec-builtin]  # runs the guard's statement
+                exec(guarded_code, namespace)  # ruff:ignore[exec]  # runs the guard's statement
         except ImportError as exc:
             if not exc.name:
                 return
@@ -150,7 +150,7 @@ def _run_guarded_import(
                 continue
             resolve_type_guarded_imports(autodoc_mock_imports, import_module(exc.name))
             with mock(mocked), suppress(ImportError):
-                exec(guarded_code, namespace)  # ruff:ignore[exec-builtin]  # runs the guard's statement
+                exec(guarded_code, namespace)  # ruff:ignore[exec]  # runs the guard's statement
         _bind_guarded_import(autodoc_mock_imports, statement, namespace, deferred)
         return
 

@@ -49,7 +49,7 @@ def typed_dict_keys(typed_dict: Documented, localns: Mapping[str, Documented]) -
         return {}
     try:
         hints = _Hierarchy(localns).bound_hints(typed_dict, origin)
-    except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
         return {}
     items: dict[str, Annotation] = {}
     for name, hint in hints.items():
@@ -147,7 +147,7 @@ def _same(
         return origin is get_origin(right) and len(args) == len(other) and all(map(_same, args, other))
     try:
         return type(left) is type(right) and (left == right) is True
-    except Exception:  # ruff:ignore[blind-except]  # metadata compares through user code, which may raise anything
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # metadata compares through user code, which may raise anything
         return False
 
 

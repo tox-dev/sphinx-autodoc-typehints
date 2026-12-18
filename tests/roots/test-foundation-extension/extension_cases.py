@@ -21,8 +21,8 @@ if TYPE_CHECKING:
 Word = NewType("Word", str)
 
 
-def get_local_function():  # ruff:ignore[missing-return-type-public-function]  # the local function it returns is the case
-    def wrapper(self) -> str:  # ruff:ignore[missing-type-function-argument]  # the local function is the case, as written
+def get_local_function():  # ruff:ignore[missing-return-annotation-for-public-function]  # the local function it returns is the case
+    def wrapper(self) -> str:  # ruff:ignore[unannotated-parameter]  # the local function is the case, as written
         """
         Wrapper
         """
@@ -119,7 +119,7 @@ class Class:
     locally_defined_callable_field = get_local_function()
 
 
-class DummyException(Exception):  # ruff:ignore[error-suffix-on-exception-name]  # the expected output names the class
+class DummyException(Exception):  # ruff:ignore[exception-class-without-error-suffix]  # the expected output names the class
     """
     Exception docstring
 
@@ -162,7 +162,7 @@ def function_with_trailing_underscore_google(value: int, lambda_: float | None =
     """
 
 
-def function_with_starred_documentation_param_names(*args: int, **kwargs: str):  # ruff:ignore[missing-return-type-public-function]  # the case documents no return type
+def function_with_starred_documentation_param_names(*args: int, **kwargs: str):  # ruff:ignore[missing-return-annotation-for-public-function]  # the case documents no return type
     r"""
     Function docstring.
 
@@ -175,7 +175,7 @@ def function_with_starred_documentation_param_names(*args: int, **kwargs: str): 
     """
 
 
-def function_with_escaped_default(flag: str = "\b"):  # ruff:ignore[missing-return-type-public-function]  # the case documents no return type
+def function_with_escaped_default(flag: str = "\b"):  # ruff:ignore[missing-return-annotation-for-public-function]  # the case documents no return type
     """
     Function docstring.
 
@@ -246,7 +246,7 @@ def function_with_type_aliases(flag: ArrayLike | None, count: Schema) -> str:
     """
 
 
-def function_with_unresolvable_annotation(flag: a.b.c):  # ruff:ignore[missing-return-type-public-function, undefined-name]  # the unresolvable annotation is the case
+def function_with_unresolvable_annotation(flag: a.b.c):  # ruff:ignore[missing-return-annotation-for-public-function, undefined-name]  # the unresolvable annotation is the case
     """
     Function docstring.
 
@@ -254,9 +254,9 @@ def function_with_unresolvable_annotation(flag: a.b.c):  # ruff:ignore[missing-r
     """
 
 
-def function_with_typehint_comment(  # ruff:ignore[missing-return-type-public-function]  # the type comment gives the return type
-    flag,  # type: int  # ruff:ignore[missing-type-function-argument]  # the type comment gives the type
-    count,  # type: str  # ruff:ignore[missing-type-function-argument]  # the type comment gives the type
+def function_with_typehint_comment(  # ruff:ignore[missing-return-annotation-for-public-function]  # the type comment gives the return type
+    flag,  # type: int  # ruff:ignore[unannotated-parameter]  # the type comment gives the type
+    count,  # type: str  # ruff:ignore[unannotated-parameter]  # the type comment gives the type
 ):
     # type: (...) -> None
     """
@@ -276,14 +276,14 @@ class ClassWithTypehints:
 
     def __init__(
         self,
-        flag,  # type: int  # ruff:ignore[missing-type-function-argument]  # the type comment gives the type
+        flag,  # type: int  # ruff:ignore[unannotated-parameter]  # the type comment gives the type
     ) -> None:
         # type: (...) -> None
         ...
 
-    def foo(  # ruff:ignore[missing-return-type-public-function]  # the type comment gives the return type
+    def foo(  # ruff:ignore[missing-return-annotation-for-public-function]  # the type comment gives the return type
         self,
-        flag,  # type: str  # ruff:ignore[missing-type-function-argument]  # the type comment gives the type
+        flag,  # type: str  # ruff:ignore[unannotated-parameter]  # the type comment gives the type
     ):
         # type: (...) -> int
         """
@@ -292,13 +292,13 @@ class ClassWithTypehints:
         :arg flag: foo
         """
 
-    def method_without_typehint(self, flag):  # ruff:ignore[missing-type-function-argument, missing-return-type-public-function]  # the method without hints is the case
+    def method_without_typehint(self, flag):  # ruff:ignore[unannotated-parameter, missing-return-annotation-for-public-function]  # the method without hints is the case
         """
         Method docstring.
         """
 
 
-def function_with_typehint_comment_not_inline(flag=None, *count, label, **kwargs):  # ruff:ignore[missing-type-function-argument, missing-type-args, missing-type-kwargs, missing-return-type-public-function]  # the type comment gives the types
+def function_with_typehint_comment_not_inline(flag=None, *count, label, **kwargs):  # ruff:ignore[unannotated-parameter, unannotated-args, unannotated-kwargs, missing-return-annotation-for-public-function]  # the type comment gives the types
     # type: (Union[str, bytes, None], *str, bytes, **int) -> None
     """
     Function docstring.
@@ -317,10 +317,10 @@ class ClassWithTypehintsNotInline:
     :param flag: foo
     """
 
-    def __init__(self, flag=None) -> None:  # type: (Optional[Callable[[int, bytes], int]]) -> None  # ruff:ignore[missing-type-function-argument]  # the type comment gives the type
+    def __init__(self, flag=None) -> None:  # type: (Optional[Callable[[int, bytes], int]]) -> None  # ruff:ignore[unannotated-parameter]  # the type comment gives the type
         ...
 
-    def foo(self, flag=1):  # type: (Callable[[int, bytes], int]) -> int  # ruff:ignore[missing-type-function-argument, missing-return-type-public-function]  # the type comment gives the types
+    def foo(self, flag=1):  # type: (Callable[[int, bytes], int]) -> int  # ruff:ignore[unannotated-parameter, missing-return-annotation-for-public-function]  # the type comment gives the types
         """
         Method docstring.
 
@@ -328,9 +328,9 @@ class ClassWithTypehintsNotInline:
         """
 
     @classmethod
-    def mk(  # ruff:ignore[missing-return-type-class-method]  # the type comment gives the return type
+    def mk(  # ruff:ignore[missing-return-annotation-for-class-method]  # the type comment gives the return type
         cls,
-        flag=None,  # ruff:ignore[missing-type-function-argument]  # the type comment gives the type
+        flag=None,  # ruff:ignore[unannotated-parameter]  # the type comment gives the type
     ):  # type: (Optional[Callable[[int, bytes], int]]) -> ClassWithTypehintsNotInline
         """
         Method docstring.
@@ -361,7 +361,7 @@ class Decorator:
     def __init__(self, func: Callable[[int, str], str]) -> None: ...
 
 
-def mocked_import(flag: Mailbox):  # ruff:ignore[missing-return-type-public-function]  # the case documents no return type
+def mocked_import(flag: Mailbox):  # ruff:ignore[missing-return-annotation-for-public-function]  # the case documents no return type
     """
     A docstring.
 

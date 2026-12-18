@@ -125,7 +125,7 @@ def resolve_annotations(
         return dict(type_hints(obj, annotation_globals(obj) if hasattr(obj, "__globals__") else None, scope))
     except RecursionError:
         return {}
-    except Exception as exc:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+    except Exception as exc:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
         # `_t.Alias` can name an attribute bound only by `_t`'s type guard
         if (
             isinstance(exc, AttributeError)

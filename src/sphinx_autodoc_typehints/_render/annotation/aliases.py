@@ -151,7 +151,7 @@ def underlying_type_alias(annotation: RenderNode) -> TypeAliasType | None:
 def _alias_evaluates(alias: TypeAliasType) -> bool:
     try:
         _ = alias.__value__
-    except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
         return False
     return all(map(_type_param_evaluates, alias.__type_params__))
 
@@ -159,7 +159,7 @@ def _alias_evaluates(alias: TypeAliasType) -> bool:
 def _type_param_evaluates(param: TypeParam) -> bool:
     try:
         _ = [getattr(param, f"__{kind}__", None) for kind in ("bound", "constraints", "default")]
-    except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
         return False
     return True
 

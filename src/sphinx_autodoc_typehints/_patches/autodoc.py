@@ -104,7 +104,7 @@ def _guarded_type_hints(
     obj: Documented,
     globalns: dict[str, object] | None = None,  # simplint: ignore[imprecise-annotation]  # namespaces hold any value
     localns: Mapping[str, object] | None = None,  # simplint: ignore[imprecise-annotation]  # namespaces hold any value
-    # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # as it replaces
+    # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # as it replaces
     include_extras: bool = False,
 ) -> dict[str, Annotation]:
     with guarded_names_bound(obj):

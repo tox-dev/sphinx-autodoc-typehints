@@ -80,7 +80,7 @@ class _TypeMapping:
                 try:
                     obj = getattr(module, documented_name.rpartition(".")[2])
                     internal_path = f"{obj.__module__}.{obj.__qualname__}"
-                except Exception:  # ruff:ignore[blind-except]  # an attribute read runs user code
+                except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an attribute read runs user code
                     internal_path = None
                 if internal_path is None or internal_path in _UNION_PATHS or internal_path == documented_name:
                     continue

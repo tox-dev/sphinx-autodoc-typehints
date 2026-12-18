@@ -204,7 +204,7 @@ def test_find_stub_owner_reads_a_parent_stub_only_for_what_it_reexports(
     child = ModuleType("mypkg._ext")
     child.__file__ = str(tmp_path / "_ext.cpython-314-darwin.so")
     namespace: dict[str, Documented] = {"__name__": child.__name__}
-    exec("def greet(names, count): ...", namespace)  # ruff:ignore[exec-builtin]  # a function of the native module
+    exec("def greet(names, count): ...", namespace)  # ruff:ignore[exec]  # a function of the native module
     monkeypatch.setattr(child, "greet", greet := namespace["greet"], raising=False)
     for name in reexported_names:
         monkeypatch.setattr(parent, name, greet, raising=False)

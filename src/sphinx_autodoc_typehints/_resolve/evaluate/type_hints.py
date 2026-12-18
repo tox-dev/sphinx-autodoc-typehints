@@ -164,7 +164,7 @@ def _reevaluated_dropped(
             # a quoted annotation evaluates to the string inside it
             if isinstance(value := evaluate_annotation(source, scope_globals, scope_locals), str):
                 value = evaluate_annotation(value, scope_globals, scope_locals)
-        except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+        except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
             value = hints[name]
         # an alias named in the source holds the forward references get_type_hints resolved, so it only wins when it
         # kept the arguments the source gives it; such a class subscripts to itself, so only evaluate_annotation builds

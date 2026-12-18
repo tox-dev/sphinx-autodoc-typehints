@@ -157,7 +157,7 @@ def _resolve_stub_definitions(body: list[ast.stmt], namespace: dict[str, Documen
             # a stub names what only type checkers know and its class bodies run code, so it may raise anything
             with suppress(Exception):
                 code = compile(ast.Module(body=[definition], type_ignores=[]), "<stub>", "exec")
-                exec(code, namespace)  # ruff:ignore[exec-builtin]  # defines what the stub defines
+                exec(code, namespace)  # ruff:ignore[exec]  # defines what the stub defines
         elif isinstance(node, ast.If):
             _resolve_stub_definitions(node.body, namespace)
             _resolve_stub_definitions(node.orelse, namespace)
