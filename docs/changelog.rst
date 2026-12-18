@@ -6,6 +6,28 @@
 
 .. towncrier release notes start
 
+.. _release-3-17-13:
+
+**********************
+ 3.17.13 (2026-12-18)
+**********************
+
+.. _release-3-17-13-fixed:
+
+Fixed
+-----
+
+- Resolve each stub overload’s type parameters in its own scope so later overloads no longer warn about undefined names
+  (:pr:`1168`) by :user:`luxiaoyu070` and :user:`gaborbernat`.
+
+.. _release-3-17-13-performance:
+
+Performance
+-----------
+
+- Index the Python domain's type aliases by scope so resolving them no longer scans every documented object (:pr:`1171`)
+  by :user:`luxiaoyu070` and :user:`gaborbernat`.
+
 .. _release-3-17-12:
 
 **********************
