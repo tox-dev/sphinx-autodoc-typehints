@@ -69,7 +69,7 @@ def resolve_string_annotations(
                 break
             try:
                 resolved[name] = source = evaluate_annotation(source, globalns, localns)
-            except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+            except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
                 logging.getLogger(__name__).debug(
                     "Failed to resolve annotation %r=%r for %s", name, source, getattr(obj, "__qualname__", "?")
                 )
@@ -87,13 +87,13 @@ def evaluate_annotation(
     namespace = {**globalns, _SUBSCRIPT: _subscript}
     try:
         code = compile(fix_missing_locations(tree), "<annotation>", "eval")
-        return eval(code, namespace, localns)  # ruff:ignore[suspicious-eval-usage]  # the annotation is code to run
+        return eval(code, namespace, localns)  # ruff:ignore[eval]  # the annotation is code to run
     except TypeError:
         # X | Y means Union[X, Y], which also accepts operands that don't support |, such as the objects
         # autodoc_mock_imports puts in place of a missing module's
         code = compile(fix_missing_locations(_PipeAsUnion().visit(tree)), "<annotation>", "eval")
         namespace[_UNION] = Union
-        return eval(code, namespace, localns)  # ruff:ignore[suspicious-eval-usage]  # the annotation is code to run
+        return eval(code, namespace, localns)  # ruff:ignore[eval]  # the annotation is code to run
 
 
 class _KeepArguments(NodeTransformer):
@@ -137,7 +137,7 @@ def unevaluated_annotations(obj: Documented) -> dict[str, Hint]:
             for name, source in get_annotations(obj, format=Format.STRING).items()
             if not shadowed.keys().isdisjoint(names_read(source))
         }
-    except Exception:  # pragma: >=3.14 cover  # ruff:ignore[blind-except]  # an annotation runs user code
+    except Exception:  # pragma: >=3.14 cover  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code
         return {}
 
 

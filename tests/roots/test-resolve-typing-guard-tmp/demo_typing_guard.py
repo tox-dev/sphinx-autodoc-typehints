@@ -44,7 +44,7 @@ class SomeClass:
         """
         return cls(input_value)
 
-    def calculate_thing(self, number: float) -> dt.timedelta:  # ruff:ignore[no-self-use]  # the fixture documents a method, which keeps `self`
+    def calculate_thing(self, number: float) -> dt.timedelta:  # ruff:ignore[unused-self]  # the fixture documents a method, which keeps `self`
         """
         Calculate a thing
 

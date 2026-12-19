@@ -169,7 +169,7 @@ def inject_setter_type(
         return
     try:
         matches_getter = accepted == getter_hints.get("return", Parameter.empty)
-    except Exception:  # ruff:ignore[blind-except]  # annotation metadata may define arbitrary equality
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # annotation metadata may define arbitrary equality
         matches_getter = False
     if matches_getter is True or not (
         accepted_type := as_field_type(

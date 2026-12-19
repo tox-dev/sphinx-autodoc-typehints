@@ -157,10 +157,10 @@ def live_statements(body: list[stmt]) -> Iterator[stmt]:
             yield node
             continue
         try:
-            live = eval(  # ruff:ignore[suspicious-eval-usage]  # nothing but sys is in scope
+            live = eval(  # ruff:ignore[eval]  # nothing but sys is in scope
                 compile(Expression(node.test), "<stub>", "eval"), {"__builtins__": {}, "sys": sys}
             )
-        except Exception:  # ruff:ignore[blind-except]  # a condition on something else keeps both branches
+        except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # a condition on something else keeps both branches
             yield from live_statements([*node.body, *node.orelse])
         else:
             yield from live_statements(node.body if live else node.orelse)

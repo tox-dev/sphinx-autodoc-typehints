@@ -84,7 +84,7 @@ def get_annotation_module(annotation: Hint | NewType | None) -> str:
 def _get_types_type(obj: Hint | NewType | None) -> str | None:
     try:
         return _TYPES_NAMES.get(obj)
-    except Exception:  # ruff:ignore[blind-except]  # hashing an annotation runs user code, which may raise anything
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # hashing an annotation runs user code, which may raise anything
         return None
 
 

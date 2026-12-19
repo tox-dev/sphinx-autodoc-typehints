@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 
-def function_with_some_defaults_and_without_typehints(num, opt=None):  # ruff:ignore[missing-type-function-argument, missing-return-type-public-function]  # the fixture omits its types
+def function_with_some_defaults_and_without_typehints(num, opt=None):  # ruff:ignore[unannotated-parameter, missing-return-annotation-for-public-function]  # the fixture omits its types
     """
     Function docstring.
 
@@ -10,7 +10,7 @@ def function_with_some_defaults_and_without_typehints(num, opt=None):  # ruff:ig
     """
 
 
-def function_with_some_defaults_and_some_typehints(num: int, opt=None):  # ruff:ignore[missing-type-function-argument, missing-return-type-public-function]  # the fixture omits one type
+def function_with_some_defaults_and_some_typehints(num: int, opt=None):  # ruff:ignore[unannotated-parameter, missing-return-annotation-for-public-function]  # the fixture omits one type
     """
     Function docstring.
 
@@ -19,7 +19,7 @@ def function_with_some_defaults_and_some_typehints(num: int, opt=None):  # ruff:
     """
 
 
-def function_with_some_defaults_and_more_typehints(num: int, opt=None) -> str:  # ruff:ignore[missing-type-function-argument]  # the fixture omits one type
+def function_with_some_defaults_and_more_typehints(num: int, opt=None) -> str:  # ruff:ignore[unannotated-parameter]  # the fixture omits one type
     """
     Function docstring.
 
@@ -28,7 +28,7 @@ def function_with_some_defaults_and_more_typehints(num: int, opt=None) -> str:  
     """
 
 
-def function_with_defaults_and_some_typehints(num: int = 0, opt=None) -> str:  # ruff:ignore[missing-type-function-argument]  # the fixture omits one type
+def function_with_defaults_and_some_typehints(num: int = 0, opt=None) -> str:  # ruff:ignore[unannotated-parameter]  # the fixture omits one type
     """
     Function docstring.
 
@@ -37,7 +37,7 @@ def function_with_defaults_and_some_typehints(num: int = 0, opt=None) -> str:  #
     """
 
 
-def function_with_defaults_and_type_information_in_docstring(num, opt=0) -> str:  # ruff:ignore[missing-type-function-argument]  # the types live in the docstring
+def function_with_defaults_and_type_information_in_docstring(num, opt=0) -> str:  # ruff:ignore[unannotated-parameter]  # the types live in the docstring
     """
     Function docstring.
 

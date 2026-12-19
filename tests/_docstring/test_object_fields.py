@@ -72,12 +72,12 @@ def _bare(value: int = 0) -> int: ...
 
 
 @overload
-# ruff:ignore[missing-type-function-argument, missing-return-type-private-function]  # the case under test
+# ruff:ignore[unannotated-parameter, missing-return-annotation-for-private-function]  # the case under test
 def _untyped(first): ...
 
 
 @overload
-# ruff:ignore[missing-type-function-argument, missing-return-type-private-function]  # the case under test
+# ruff:ignore[unannotated-parameter, missing-return-annotation-for-private-function]  # the case under test
 def _untyped(first, second): ...
 
 

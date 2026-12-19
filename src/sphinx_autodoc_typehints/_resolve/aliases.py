@@ -65,7 +65,7 @@ def type_alias_namespace(
     # subscripting a class that is not generic
     try:
         raw_annotations = getattr(obj, "__annotations__", {})
-    except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
         return localns, {}
     if not raw_annotations:
         return localns, {}

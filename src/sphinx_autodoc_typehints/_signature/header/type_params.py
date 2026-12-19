@@ -89,7 +89,7 @@ def _declaration(param: TypeParam, mode: _Mode) -> str:
 def _lazy(param: TypeParam, kind: str) -> Hint | _UNKNOWN | None:
     try:
         value = getattr(param, f"__{kind}__", None)
-    except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
         if version_info >= (3, 14):  # pragma: >=3.14 cover
             value = call_evaluate_function(getattr(param, f"evaluate_{kind}"), Format.FORWARDREF)
         else:  # pragma: <3.14 cover

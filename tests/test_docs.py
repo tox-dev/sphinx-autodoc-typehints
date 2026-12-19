@@ -215,7 +215,7 @@ def test_docs_typing_construct_renders_as_shown(
     docs_namespace: dict[str, object],  # simplint: ignore[imprecise-annotation]  # the reference defines any values
     extension_config: Config,
 ) -> None:
-    hint = eval(annotation, docs_namespace)  # ruff:ignore[suspicious-eval-usage]  # an annotation the reference writes
+    hint = eval(annotation, docs_namespace)  # ruff:ignore[eval]  # an annotation the reference writes
 
     assert (
         _TEST_DOCS_TYPING_CONSTRUCT_RENDERS_AS_SHOWN_PATTERN.sub("", as_signature_type(hint, extension_config))
@@ -229,7 +229,7 @@ def docs_namespace_fixture() -> dict[
 ]:
     block = _section("Typing constructs").split(".. code-block:: python\n", 1)[1].split("\n.. ", 1)[0]
     namespace: dict[str, object] = {"__name__": "reference"}  # simplint: ignore[imprecise-annotation]  # any values
-    exec(dedent(block), namespace)  # ruff:ignore[exec-builtin]  # the table names what the reference's own code defines
+    exec(dedent(block), namespace)  # ruff:ignore[exec]  # the table names what the reference's own code defines
     return namespace
 
 

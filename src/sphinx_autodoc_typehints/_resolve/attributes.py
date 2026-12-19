@@ -61,7 +61,7 @@ def get_instance_var_annotations(cls: type) -> dict[str, Annotation | str]:
     for attribute, source in raw.items():
         try:
             resolved[attribute] = evaluate_annotation(source, globalns, localns)
-        except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+        except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
             resolved[attribute] = source
     return resolved
 
@@ -101,7 +101,7 @@ def get_body_annotations(owner: type | ModuleType) -> dict[str, Annotation]:
     try:
         # a class reads the guard of the module defining each base itself
         hints = type_hints(owner, None, None if isinstance(owner, type) else guarded_names(owner))
-    except Exception:  # ruff:ignore[blind-except]  # an annotation runs user code, which may raise anything
+    except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # an annotation runs user code, which may raise anything
         return {}
     held = {name: get_args(hint)[0] if _is_qualifier(get_origin(hint)) else hint for name, hint in hints.items()}
     # a bare ClassVar or Final names no type

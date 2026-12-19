@@ -68,7 +68,7 @@ def test_annotation_globals_of_generated_code_fills_in_the_names_of_its_module(
 
 def test_annotation_globals_of_code_without_a_module() -> None:
     namespace = {"__name__": "nowhere_imported"}
-    exec("def orphan(): ...", namespace)  # ruff:ignore[exec-builtin]  # code no imported module defines
+    exec("def orphan(): ...", namespace)  # ruff:ignore[exec]  # code no imported module defines
     assert annotation_globals(namespace["orphan"]) is namespace
 
 

@@ -318,7 +318,7 @@ def overloaded(value: int) -> DataClass: ...
 
 
 @overload
-def overloaded(value: str, *, strict=...) -> MyNamedTuple: ...  # ruff:ignore[missing-type-function-argument]  # left untyped on purpose
+def overloaded(value: str, *, strict=...) -> MyNamedTuple: ...  # ruff:ignore[unannotated-parameter]  # left untyped on purpose
 
 
 def overloaded(value, *, strict=False):
