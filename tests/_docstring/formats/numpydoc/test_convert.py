@@ -70,6 +70,17 @@ pytestmark: Final[MarkDecorator] = mark.sphinx("text", testroot="dummy")
             id="parameter-without-description",
         ),
         param(
+            [":Parameters:", "", r"    **\*args, **kwargs** : int", "        Passed on.", ""],
+            [
+                r":param \*args: Passed on.",
+                r":type \*args: int",
+                r":param \*\*kwargs: Passed on.",
+                r":type \*\*kwargs: int",
+                "",
+            ],
+            id="variadic-parameters-sharing-a-line",
+        ),
+        param(
             [":Parameters:", "", "    **x** : int", "        The x value.", "not an entry"],
             [":param x: The x value.", ":type x: int", "not an entry"],
             id="parameters-ended-by-text",
@@ -156,6 +167,11 @@ pytestmark: Final[MarkDecorator] = mark.sphinx("text", testroot="dummy")
             [":Other Parameters:", "", "    **x, y** : int", "        Shared.", ""],
             [":Other Parameters:", "   * **x** (int) -- Shared.", "   * **y** (int) -- Shared.", ""],
             id="other-parameters-sharing-a-line",
+        ),
+        param(
+            [":Other Parameters:", "", r"    **\*args, **kwargs**", "        Passed on.", ""],
+            [":Other Parameters:", r"   * **\*args** -- Passed on.", r"   * **\*\*kwargs** -- Passed on.", ""],
+            id="variadic-other-parameters-sharing-a-line",
         ),
         param(
             [
@@ -299,6 +315,23 @@ def test_is_numpydoc_section(lines: list[str], expected: bool) -> None:
             """),
             id="unnamed-return",
         ),
+        param(
+            "variadic",
+            dedent("""\
+                convert_numpydoc.variadic(*args, **kwargs)
+
+                   Pass everything on.
+
+                   Parameters:
+                      * ***args** ("int") -- Passed on.
+
+                      * ****kwargs** ("str") -- Passed on.
+
+                   Return type:
+                      "None"
+            """),
+            id="variadic-parameters-sharing-a-line",
+        ),
     ],
 )
 @mark.sphinx("text", testroot="numpydoc")
@@ -412,6 +445,17 @@ def build_numpydoc_fixture(build_text: BuildText, make_module: MakeModule) -> Ca
                 -------
                 str
                     A greeting.
+                \"""
+
+
+            def variadic(*args: int, **kwargs: str) -> None:
+                \"""
+                Pass everything on.
+
+                Parameters
+                ----------
+                *args, **kwargs
+                    Passed on.
                 \"""
         """),
     )
