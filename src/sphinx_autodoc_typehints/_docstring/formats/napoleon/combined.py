@@ -95,7 +95,9 @@ def _combined_field_entries(lines: list[str]) -> Iterator[int]:
     in_field, bullet_indent = False, None
     for at, line in enumerate(lines):
         if line.startswith(headings):
-            in_field, bullet_indent = True, None
+            # the later entries line up with the bullet after the heading, unlike a list inside a description
+            text = line.split(":", 2)[2].lstrip()
+            in_field, bullet_indent = True, len(line) - len(text) if text.startswith("* ") else None
             yield at
         elif in_field and line[:1].isspace():
             indent = line_indent(line)
