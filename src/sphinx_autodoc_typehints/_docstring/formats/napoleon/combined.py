@@ -47,8 +47,7 @@ def type_combined_field_entry(
     """
     if not (entries := list(_combined_field_entries(lines))):
         return False
-    names = "|".join(re.escape(f"{prefix}{arg_name}") for prefix in ("", "\\*", "\\*\\*"))
-    entry = re.compile(rf"^(?::[^:]+: +|\s+)(?:\* )?\*\*(?:{names})\*\*(?P<typed> \()?")
+    entry = re.compile(rf"^(?::[^:]+: +|\s+)(?:\* )?{_entry_name([arg_name])}(?P<typed> \()?")
     found = next(((at, match) for at in entries if (match := entry.match(lines[at]))), None)
     if found is None:
         return False
@@ -106,6 +105,12 @@ def _combined_field_entries(lines: list[str]) -> Iterator[int]:
             in_field = False
 
 
+def _entry_name(names: list[str]) -> str:
+    # napoleon writes `**name_**`, and `**name\_**` with strip_signature_backslash on, as an added entry has it
+    spelled = "|".join(rf"{re.escape(name[:-1])}\\?_" if name.endswith("_") else re.escape(name) for name in names)
+    return rf"\*\*(?:\\\*){{0,2}}(?:{spelled})\*\*"
+
+
 def add_combined_field_entry(
     lines: list[str], field: Literal["param", "keyword"], entry: str, later_names: list[str]
 ) -> bool:
@@ -128,8 +133,7 @@ def add_combined_field_entry(
     if not lines[start].startswith(f"{heading}* "):
         lines[start] = f"{heading}* {lines[start][len(heading) :]}"
         lines[start + 1 : end] = [f"  {line}" if line else line for line in lines[start + 1 : end]]
-    names = "|".join(re.escape(name) for name in later_names)
-    later = re.compile(rf"(?:{re.escape(heading)}|{indent})\* \*\*(?:\\\*){{0,2}}(?:{names})\*\*")
+    later = re.compile(rf"(?:{re.escape(heading)}|{indent})\* {_entry_name(later_names)}")
     if (at := next((at for at in range(start, end) if later_names and later.match(lines[at])), end)) == start:
         # the first entry shares its line with the heading, which the new entry takes over
         lines[start] = f"{indent}{lines[start][len(heading) :]}"

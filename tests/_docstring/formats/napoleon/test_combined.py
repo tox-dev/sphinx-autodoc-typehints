@@ -174,6 +174,40 @@ def test_combined_field_entry_gets_its_type(process: Process, lines: list[str], 
     assert process("function", "mod.documented", documented, lines) == expected
 
 
+@mark.parametrize(
+    ("lines", "expected"),
+    [
+        param(
+            [":Parameters: * **first** -- the first", "             * **type_** -- the type"],
+            [f":Parameters: * **first** ({INT}) -- the first", f"             * **type_** ({STR}) -- the type"],
+            id="as-napoleon-writes-it",
+        ),
+        param(
+            [":Parameters: * **first** -- the first", r"             * **type\_** -- the type"],
+            [f":Parameters: * **first** ({INT}) -- the first", rf"             * **type\_** ({STR}) -- the type"],
+            id="escaped-by-strip-signature-backslash",
+        ),
+        param(
+            [r":Parameters: **type\_** -- the type"],
+            [f":Parameters: * **first** ({INT})", rf"             * **type\_** ({STR}) -- the type"],
+            id="added-before-an-escaped-name",
+        ),
+        param(
+            [":Parameters: **first** -- the first"],
+            [f":Parameters: * **first** ({INT}) -- the first", rf"             * **type\_** ({STR})"],
+            id="added",
+        ),
+    ],
+)
+@without_rtype(always_document_param_types=True)
+def test_combined_field_entry_with_a_trailing_underscore(
+    process: Process, lines: list[str], expected: list[str]
+) -> None:
+    def documented(first: int, type_: str) -> None: ...
+
+    assert process("function", "mod.documented", documented, lines) == expected
+
+
 @without_rtype(typehints_defaults="comma")
 def test_combined_field_entry_of_an_unannotated_parameter_stays_untyped(process: Process) -> None:
     assert process("function", "mod.unannotated", lambda first="x": first, [":Parameters: **first** -- the first"]) == [

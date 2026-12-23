@@ -128,7 +128,7 @@ class _Fields:
                 keyword, _, inline_type = directive_and_name.removesuffix(f" {star}{doc_name}").partition(" ")
                 self.lines[at], inline_type = f":{keyword} {star}{doc_name}:{description}", inline_type.strip()
             doc_name = parsed[1] if (parsed := field_keyword_and_argument(self.lines[at])) and parsed[1] else doc_name
-        elif type_combined_field_entry(self.app, self.lines, doc_name, param.shown, param.default):
+        elif type_combined_field_entry(self.app, self.lines, arg_name, param.shown, param.default):
             return
         elif not documented_elsewhere and (
             (doc_description := description_from_doc(annotation, self.app.config.typehints_annotated_description))
@@ -140,7 +140,7 @@ class _Fields:
             entry = f"**{param.stars}{doc_name}**{f' -- {doc_description}' if doc_description else ''}"
             # joining napoleon's combined field leaves no field of its own to type
             if add_combined_field_entry(self.lines, field, entry, later_names):
-                type_combined_field_entry(self.app, self.lines, doc_name, param.shown, param.default)
+                type_combined_field_entry(self.app, self.lines, arg_name, param.shown, param.default)
             else:
                 # the field keeps the stars of `*args` and `**kwargs`, as a field the docstring writes does
                 doc_name = f"{param.stars}{doc_name}"
