@@ -115,7 +115,7 @@ def add_combined_field_entry(
     A field with one entry has no bullet, which it needs once it has two, and the entry goes before the first of the
     later parameters the field lists, keeping signature order.
     """
-    heading = ":Parameters: " if field == "param" else ":Keyword Arguments: "
+    heading = f":{_('Parameters' if field == 'param' else 'Keyword Arguments')}: "
     if (start := next((at for at, line in enumerate(lines) if line.startswith(heading)), None)) is None:
         return False
     indent = " " * len(heading)

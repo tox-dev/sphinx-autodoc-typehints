@@ -50,6 +50,16 @@ pytestmark: Final[list[MarkDecorator]] = [mark.sphinx("text", testroot="dummy"),
             marks=without_rtype(always_document_param_types=True),
         ),
         param(
+            [":Paramètres: **second** -- the second"],
+            [
+                f":Paramètres: * **first** ({INT})",
+                f"             * **second** ({STR}) -- the second",
+                rf"             * **\*args** ({FLOAT})",
+            ],
+            id="always-documented-in-a-translated-field",
+            marks=without_rtype(always_document_param_types=True, language="fr"),
+        ),
+        param(
             [
                 ":Parameters: **first** -- the first",
                 "             more of first",
