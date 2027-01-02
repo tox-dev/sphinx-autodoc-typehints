@@ -133,11 +133,16 @@ class _NumpydocEntry:
 def _parameters(entries: list[_NumpydocEntry]) -> list[str]:
     converted: list[str] = []
     for entry in entries:
-        for name in entry.name.split(", "):
+        for name in _names(entry):
             converted.extend(_field(f":param {name}:", entry.description))
             if entry.type:
                 converted.append(f":type {name}: {entry.type}")
     return converted
+
+
+def _names(entry: _NumpydocEntry) -> list[str]:
+    # numpydoc escapes the stars of the first name alone when `*args, **kwargs` share an entry
+    return [name.replace("*", r"\*") if name.startswith("*") else name for name in entry.name.split(", ")]
 
 
 def _field(head: str, description: list[str], indent: str = "   ") -> list[str]:
@@ -147,7 +152,7 @@ def _field(head: str, description: list[str], indent: str = "   ") -> list[str]:
 
 # one field, as napoleon writes it, keeps the section's heading, and its entries take their types in parentheses
 def _other_parameters(entries: list[_NumpydocEntry]) -> list[str]:
-    named = [replace(entry, name=name) for entry in entries for name in entry.name.split(", ")]
+    named = [replace(entry, name=name) for entry in entries for name in _names(entry)]
     if len(named) == 1:
         return _field(f":Other Parameters: {_label(named[0])}", named[0].description)
     return _bullets(":Other Parameters:", named)
