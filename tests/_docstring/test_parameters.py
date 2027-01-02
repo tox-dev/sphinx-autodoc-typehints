@@ -519,6 +519,20 @@ _NOT_REQUIRED: Final[str] = (
             marks=without_rtype(always_document_param_types=True),
         ),
         param(
+            _configure,
+            [":param kwargs: the options", ":Arguments de mots-clés: **verbose** -- be loud"],
+            [
+                f":type kwargs: {_UNPACKED.format('_Options')}",
+                ":param kwargs: the options",
+                f":Arguments de mots-clés: * **verbose** ({BOOL}) -- be loud",
+                f"                         * **level** ({_NOT_REQUIRED.format('int')})",
+                f"                         * **name** ({_NOT_REQUIRED.format('str')}) -- the name",
+                f"                         * **alias** ({_NOT_REQUIRED.format('str')}) -- the alias",
+            ],
+            id="translated-combined-keyword-field",
+            marks=without_rtype(always_document_param_types=True, language="fr"),
+        ),
+        param(
             _odd,
             [":param count: the count", ":param kwargs: the rest"],
             [
