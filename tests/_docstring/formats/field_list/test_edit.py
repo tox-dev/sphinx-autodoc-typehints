@@ -64,6 +64,18 @@ def test_find_param(lines: list[str], expected: int | None) -> None:
             [":kwarg w: the w", ":param x: the x", "", "Example."],
             id="after-the-last-keyword",
         ),
+        param(
+            [":param w: the w", "", "   more", "   of it", "", "", "   the end", "", "Example."],
+            None,
+            [":param w: the w", "", "   more", "   of it", "", "", "   the end", ":param x: the x", "", "Example."],
+            id="after-the-last-paragraph",
+        ),
+        param(
+            [":param w: the w", "", "   more"],
+            None,
+            [":param w: the w", "", "   more", ":param x: the x"],
+            id="after-a-paragraph-ending-the-docstring",
+        ),
         param(["Summary."], None, ["Summary.", "", ":param x: the x"], id="after-text"),
         param(["Summary.", ""], None, ["Summary.", "", ":param x: the x"], id="after-a-blank-line"),
         param([], None, [":param x: the x"], id="empty"),

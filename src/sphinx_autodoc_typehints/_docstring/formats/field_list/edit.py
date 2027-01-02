@@ -79,6 +79,11 @@ class FieldListFormat:
             )
         ) is not None:
             at = _field_end(lines, last)
+            # an indented paragraph after a blank line still belongs to the field
+            while (
+                following := next((after for after in range(at, len(lines)) if lines[after].strip()), at)
+            ) > at and lines[following][0].isspace():
+                at = _field_end(lines, following)
         else:
             # the first field after text, which a blank line has to separate a field list from
             if lines and lines[-1].strip():
